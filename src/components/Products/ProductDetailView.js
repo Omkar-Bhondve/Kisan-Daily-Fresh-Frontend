@@ -301,7 +301,7 @@ const ProductDetailView = ({
               <h1 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl lg:text-4xl">
                 {product.name || "Groundnut oil"}
               </h1>
-              <p className="mt-1 text-sm font-medium text-gray-800 sm:text-base">
+              <p className="mt-0.5 text-sm font-medium leading-normal text-gray-700 sm:text-base">
                 {[product.product_name_hindi, product.product_name_marathi]
                   .filter(Boolean)
                   .join(" / ") || "मूँगफली का तेल / शेंगदाणा तेल"}

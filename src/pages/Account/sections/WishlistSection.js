@@ -141,11 +141,11 @@ const WishlistSection = () => {
             return (
               <div
                 key={item.product_id ?? item.wishlist_id}
-                className="flex gap-4 rounded-lg border border-gray-200 p-4 relative"
+                className="flex gap-3 rounded-2xl border border-gray-100 bg-white p-3 relative shadow-sm transition hover:shadow-md sm:gap-3.5 sm:p-3.5"
               >
                 <button
                   onClick={() => navigate(`/product/${item.product_id}`)}
-                  className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-md border border-gray-200 bg-gray-50 relative"
+                  className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-gray-100 bg-gray-50/80 relative p-1 sm:h-24 sm:w-24"
                 >
                   {item.image ? (
                     <img

@@ -252,12 +252,12 @@ const SmallDealCard = React.memo(({ product, index, onAddToCart, onIncrement, on
         <WishlistButton productId={productId} size="sm" />
       </div>
 
-      <div className={`flex h-44 items-center justify-center overflow-hidden ${backgrounds[index % backgrounds.length]} p-5`}>
+      <div className={`flex h-36 items-center justify-center overflow-hidden ${backgrounds[index % backgrounds.length]} p-2.5 sm:h-40 sm:p-3`}>
         {image && !imgErr ? (
           <img
             src={buildAssetUrl(image)}
             alt={productName}
-            className="h-32 w-32 object-contain drop-shadow-md transition-transform duration-500 group-hover:scale-105"
+            className="h-28 w-28 object-contain drop-shadow-md transition-transform duration-500 group-hover:scale-105 sm:h-32 sm:w-32"
             onError={() => setImgErr(true)}
           />
         ) : (
@@ -265,17 +265,17 @@ const SmallDealCard = React.memo(({ product, index, onAddToCart, onIncrement, on
         )}
       </div>
 
-      <div className="flex flex-1 flex-col p-4">
-        <span className="mb-1 truncate text-[10px] font-bold uppercase tracking-widest text-primary-600">
+      <div className="flex flex-1 flex-col p-3 pt-1.5 sm:p-3.5 sm:pt-2">
+        <span className="mb-0.5 truncate text-[10px] font-bold uppercase tracking-wider text-primary-600">
           {categoryName}
         </span>
-        <h3 className="mb-3 line-clamp-2 text-sm font-bold leading-snug text-gray-900 transition-colors group-hover:text-primary-700 sm:text-base">
+        <h3 className="mb-2 line-clamp-2 text-xs font-bold leading-snug text-gray-900 transition-colors group-hover:text-primary-700 sm:text-sm">
           {productName}
         </h3>
 
         <div className="mt-auto">
-          <div className="mb-3 flex items-baseline gap-2">
-            <span className="text-xl font-black text-emerald-600">Rs {price.toFixed(0)}</span>
+          <div className="mb-2.5 flex items-baseline gap-1.5">
+            <span className="text-lg font-black text-emerald-600 sm:text-xl">Rs {price.toFixed(0)}</span>
             <span className="text-xs text-gray-400">/ {getVariantLabel(product)}</span>
             {originalPrice > price && (
               <span className="ml-auto text-xs text-gray-400 line-through">Rs {originalPrice.toFixed(0)}</span>

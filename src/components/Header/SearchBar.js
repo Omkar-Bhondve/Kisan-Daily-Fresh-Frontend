@@ -53,11 +53,11 @@ const ResultList = ({ results, searchQuery, onSelect, onViewAll }) => (
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-gray-900">
+            <p className="truncate text-sm font-semibold leading-tight text-gray-900">
               {name}
             </p>
             {localizedNames.length > 0 && (
-              <p className="truncate text-xs text-gray-600">
+              <p className="mt-0.5 truncate text-xs text-gray-500">
                 {localizedNames.join(" | ")}
               </p>
             )}

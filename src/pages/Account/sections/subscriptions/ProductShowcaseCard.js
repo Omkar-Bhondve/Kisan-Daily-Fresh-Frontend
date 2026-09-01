@@ -8,9 +8,9 @@ const ProductShowcaseCard = ({ product, onSubscribe }) => {
   );
 
   return (
-    <div className="flex gap-3 overflow-hidden rounded-2xl border border-gray-100 bg-white p-3 shadow-sm transition hover:shadow-md sm:flex-col sm:gap-0 sm:p-0">
+    <div className="flex gap-2.5 overflow-hidden rounded-2xl border border-gray-100 bg-white p-2.5 shadow-sm transition hover:shadow-md sm:flex-col sm:gap-0 sm:p-0">
       {/* Product image */}
-      <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary-50 to-blue-50 p-3 sm:h-44 sm:w-auto sm:rounded-none sm:p-4">
+      <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary-50 to-blue-50 p-2 sm:h-40 sm:w-auto sm:rounded-none sm:p-3 sm:pb-1">
         {product.image ? (
           <img
             src={product.image}
@@ -20,13 +20,13 @@ const ProductShowcaseCard = ({ product, onSubscribe }) => {
         ) : (
           <Inventory2OutlinedIcon
             className="text-primary-200"
-            style={{ fontSize: 56 }}
+            style={{ fontSize: 44 }}
           />
         )}
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col sm:p-4">
-        <h3 className="mb-2 line-clamp-2 text-sm font-extrabold leading-snug text-gray-900 sm:mb-3">
+      <div className="flex min-w-0 flex-1 flex-col sm:p-3.5 sm:pt-2">
+        <h3 className="mb-1.5 line-clamp-2 text-xs font-extrabold leading-snug text-gray-900 sm:mb-2.5 sm:text-sm">
           {product.name}
         </h3>
 
