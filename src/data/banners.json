@@ -1,0 +1,23 @@
+﻿[
+    {
+        "id":  1,
+        "title":  "Fresh Vegetables Daily",
+        "subtitle":  "Get 20% OFF on your first order",
+        "bg":  "bg-gradient-to-r from-blue-400 to-blue-600",
+        "icon":  ""
+    },
+    {
+        "id":  2,
+        "title":  "Organic Fruits Collection",
+        "subtitle":  "Farm fresh fruits delivered to your door",
+        "bg":  "bg-gradient-to-r from-orange-400 to-orange-600",
+        "icon":  ""
+    },
+    {
+        "id":  3,
+        "title":  "Premium Quality Assured",
+        "subtitle":  "100% organic and pesticide-free produce",
+        "bg":  "bg-gradient-to-r from-yellow-400 to-yellow-500",
+        "icon":  ""
+    }
+]

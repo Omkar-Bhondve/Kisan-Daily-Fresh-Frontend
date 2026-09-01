@@ -1,0 +1,115 @@
+import React from "react";
+import { useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
+
+import OrderConfirmedHero from "./components/OrderConfirmedHero";
+import OrderConfirmedItems from "./components/OrderConfirmedItems";
+import OrderConfirmedPriceBreakdown from "./components/OrderConfirmedPriceBreakdown";
+import OrderConfirmedInfoGrid from "./components/OrderConfirmedInfoGrid";
+import TrustBadgesFooter from "../../components/TrustBadgesFooter";
+import { downloadInvoice } from "../../utils/invoiceGenerator";
+
+const OrderConfirmed = ({ order }) => {
+  const navigate = useNavigate();
+  const items = order?.items || order?.order_items || [];
+
+  const handleDownloadInvoice = () => {
+    if (!order) {
+      toast.error("Order details not available for invoice");
+      return;
+    }
+    toast.success("Downloading invoice...");
+    downloadInvoice(order);
+  };
+
+  const handleChatSupport = () => {
+    navigate("/contact");
+  };
+
+  const handleViewOrderDetails = () => {
+    if (order?.order_id) {
+      navigate(`/account/orders`);
+    } else {
+      navigate("/account/orders");
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50/50 pb-20 pt-4 sm:pt-6 font-sans">
+      <div className="max-w-4xl mx-auto px-3 sm:px-4 lg:px-6 space-y-4 sm:space-y-6">
+
+        {/* Step Tracker Progress */}
+        <div className="w-full py-3 px-4 bg-white rounded-lg border border-gray-200 shadow-sm flex items-center justify-between text-xs sm:text-sm font-semibold">
+          <div className="flex items-center gap-2 text-[#046a38]">
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#046a38] text-white text-[11px] font-bold">
+              1
+            </span>
+            <span className="hidden sm:inline font-bold">Cart / Review</span>
+          </div>
+          <div className="h-0.5 flex-1 mx-3 bg-[#046a38]" />
+
+          <div className="flex items-center gap-2 text-[#046a38]">
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#046a38] text-white text-[11px] font-bold">
+              2
+            </span>
+            <span className="hidden sm:inline font-bold">Checkout</span>
+          </div>
+          <div className="h-0.5 flex-1 mx-3 bg-[#046a38]" />
+
+          <div className="flex items-center gap-2 bg-[#046a38] text-white px-3.5 py-1.5 rounded-full font-bold shadow-sm">
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#046a38] text-[11px] font-bold">
+              3
+            </span>
+            <span>Order Placed</span>
+          </div>
+        </div>
+
+        {/* 1. Hero Confirmation Card */}
+        <OrderConfirmedHero order={order} />
+
+        {/* 2. Main 2-Column Summary Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="lg:col-span-2">
+            <OrderConfirmedItems
+              items={items}
+              onViewDetails={handleViewOrderDetails}
+            />
+          </div>
+
+          <div className="lg:col-span-1">
+            <OrderConfirmedPriceBreakdown order={order} />
+          </div>
+        </div>
+
+        {/* 3. 4-Card Info Grid */}
+        <OrderConfirmedInfoGrid
+          order={order}
+          onDownloadInvoice={handleDownloadInvoice}
+          onChatSupport={handleChatSupport}
+        />
+
+        {/* 4. Continue Shopping Action */}
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+          <button
+            onClick={() => navigate("/products")}
+            className="w-full sm:w-auto rounded-xl bg-[#046a38] px-8 py-3.5 text-sm font-bold text-white shadow-md hover:bg-[#03522b] transition active:scale-95 text-center min-w-[200px]"
+          >
+            Continue Shopping
+          </button>
+          <button
+            onClick={() => navigate("/account/orders")}
+            className="w-full sm:w-auto rounded-xl border border-gray-300 bg-white px-8 py-3.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition active:scale-95 text-center min-w-[200px]"
+          >
+            View All Orders
+          </button>
+        </div>
+
+        {/* 5. Trust Badges Footer */}
+        <TrustBadgesFooter />
+
+      </div>
+    </div>
+  );
+};
+
+export default OrderConfirmed;

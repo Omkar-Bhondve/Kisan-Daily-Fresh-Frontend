@@ -1,0 +1,42 @@
+﻿[
+    {
+        "id":  "vegetables",
+        "name":  "Vegetables",
+        "icon":  ""
+    },
+    {
+        "id":  "fruits",
+        "name":  "Fruits",
+        "icon":  ""
+    },
+    {
+        "id":  "leafy-greens",
+        "name":  "Leafy Greens",
+        "icon":  ""
+    },
+    {
+        "id":  "herbs",
+        "name":  "Herbs",
+        "icon":  ""
+    },
+    {
+        "id":  "grains",
+        "name":  "Grains",
+        "icon":  ""
+    },
+    {
+        "id":  "dairy",
+        "name":  "Dairy",
+        "icon":  ""
+    },
+    {
+        "id":  "organic",
+        "name":  "Organic",
+        "icon":  ""
+    },
+    {
+        "id":  "seasonal",
+        "name":  "Seasonal",
+        "icon":  ""
+    }
+]

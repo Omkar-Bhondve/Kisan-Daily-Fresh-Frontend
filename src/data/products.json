@@ -1,0 +1,762 @@
+﻿[
+    {
+        "id":  1,
+        "name":  "Fresh Tomatoes",
+        "price":  40,
+        "unit":  "kg",
+        "image":  "",
+        "discount":  10,
+        "originalPrice":  45,
+        "category":  "vegetables",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "1-500g",
+                             "size":  "500g",
+                             "price":  25,
+                             "originalPrice":  28
+                         },
+                         {
+                             "id":  "1-1kg",
+                             "size":  "1kg",
+                             "price":  40,
+                             "originalPrice":  45
+                         },
+                         {
+                             "id":  "1-5kg",
+                             "size":  "5kg",
+                             "price":  180,
+                             "originalPrice":  200
+                         }
+                     ]
+    },
+    {
+        "id":  2,
+        "name":  "Organic Spinach",
+        "price":  30,
+        "unit":  "bunch",
+        "image":  "",
+        "discount":  15,
+        "originalPrice":  35,
+        "category":  "leafy-greens",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "2-1bunch",
+                             "size":  "1 bunch",
+                             "price":  30,
+                             "originalPrice":  35
+                         },
+                         {
+                             "id":  "2-3bunch",
+                             "size":  "3 bunch",
+                             "price":  80,
+                             "originalPrice":  95
+                         }
+                     ]
+    },
+    {
+        "id":  3,
+        "name":  "Fresh Carrots",
+        "price":  35,
+        "unit":  "kg",
+        "image":  "",
+        "discount":  5,
+        "originalPrice":  37,
+        "category":  "vegetables",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "3-500g",
+                             "size":  "500g",
+                             "price":  20,
+                             "originalPrice":  22
+                         },
+                         {
+                             "id":  "3-1kg",
+                             "size":  "1kg",
+                             "price":  35,
+                             "originalPrice":  37
+                         },
+                         {
+                             "id":  "3-2kg",
+                             "size":  "2kg",
+                             "price":  65,
+                             "originalPrice":  70
+                         }
+                     ]
+    },
+    {
+        "id":  4,
+        "name":  "Bell Peppers",
+        "price":  60,
+        "unit":  "kg",
+        "image":  "",
+        "discount":  20,
+        "originalPrice":  75,
+        "category":  "vegetables",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "4-250g",
+                             "size":  "250g",
+                             "price":  20,
+                             "originalPrice":  25
+                         },
+                         {
+                             "id":  "4-500g",
+                             "size":  "500g",
+                             "price":  35,
+                             "originalPrice":  42
+                         },
+                         {
+                             "id":  "4-1kg",
+                             "size":  "1kg",
+                             "price":  60,
+                             "originalPrice":  75
+                         }
+                     ]
+    },
+    {
+        "id":  5,
+        "name":  "Fresh Onions",
+        "price":  25,
+        "unit":  "kg",
+        "image":  "",
+        "discount":  8,
+        "originalPrice":  27,
+        "category":  "vegetables",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "5-1kg",
+                             "size":  "1kg",
+                             "price":  25,
+                             "originalPrice":  27
+                         },
+                         {
+                             "id":  "5-5kg",
+                             "size":  "5kg",
+                             "price":  110,
+                             "originalPrice":  125
+                         },
+                         {
+                             "id":  "5-10kg",
+                             "size":  "10kg",
+                             "price":  200,
+                             "originalPrice":  230
+                         }
+                     ]
+    },
+    {
+        "id":  6,
+        "name":  "Green Beans",
+        "price":  45,
+        "unit":  "kg",
+        "image":  "",
+        "discount":  12,
+        "originalPrice":  51,
+        "category":  "vegetables",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "6-500g",
+                             "size":  "500g",
+                             "price":  25,
+                             "originalPrice":  28
+                         },
+                         {
+                             "id":  "6-1kg",
+                             "size":  "1kg",
+                             "price":  45,
+                             "originalPrice":  51
+                         }
+                     ]
+    },
+    {
+        "id":  7,
+        "name":  "Potatoes",
+        "price":  20,
+        "unit":  "kg",
+        "image":  "",
+        "discount":  5,
+        "originalPrice":  21,
+        "category":  "vegetables",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "7-1kg",
+                             "size":  "1kg",
+                             "price":  20,
+                             "originalPrice":  21
+                         },
+                         {
+                             "id":  "7-5kg",
+                             "size":  "5kg",
+                             "price":  90,
+                             "originalPrice":  100
+                         },
+                         {
+                             "id":  "7-10kg",
+                             "size":  "10kg",
+                             "price":  170,
+                             "originalPrice":  190
+                         }
+                     ]
+    },
+    {
+        "id":  8,
+        "name":  "Cauliflower",
+        "price":  35,
+        "unit":  "piece",
+        "image":  "",
+        "discount":  10,
+        "originalPrice":  39,
+        "category":  "vegetables",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "8-1pc",
+                             "size":  "1 piece",
+                             "price":  35,
+                             "originalPrice":  39
+                         },
+                         {
+                             "id":  "8-2pc",
+                             "size":  "2 pieces",
+                             "price":  65,
+                             "originalPrice":  75
+                         }
+                     ]
+    },
+    {
+        "id":  9,
+        "name":  "Fresh Ginger",
+        "price":  80,
+        "unit":  "kg",
+        "image":  "",
+        "discount":  15,
+        "originalPrice":  94,
+        "category":  "herbs",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "9-250g",
+                             "size":  "250g",
+                             "price":  25,
+                             "originalPrice":  30
+                         },
+                         {
+                             "id":  "9-500g",
+                             "size":  "500g",
+                             "price":  45,
+                             "originalPrice":  52
+                         },
+                         {
+                             "id":  "9-1kg",
+                             "size":  "1kg",
+                             "price":  80,
+                             "originalPrice":  94
+                         }
+                     ]
+    },
+    {
+        "id":  10,
+        "name":  "Green Chili",
+        "price":  40,
+        "unit":  "kg",
+        "image":  "",
+        "discount":  10,
+        "originalPrice":  44,
+        "category":  "vegetables",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "10-250g",
+                             "size":  "250g",
+                             "price":  15,
+                             "originalPrice":  17
+                         },
+                         {
+                             "id":  "10-500g",
+                             "size":  "500g",
+                             "price":  25,
+                             "originalPrice":  28
+                         },
+                         {
+                             "id":  "10-1kg",
+                             "size":  "1kg",
+                             "price":  40,
+                             "originalPrice":  44
+                         }
+                     ]
+    },
+    {
+        "id":  11,
+        "name":  "Cucumber",
+        "price":  30,
+        "unit":  "kg",
+        "image":  "",
+        "discount":  8,
+        "originalPrice":  33,
+        "category":  "vegetables",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "11-500g",
+                             "size":  "500g",
+                             "price":  18,
+                             "originalPrice":  20
+                         },
+                         {
+                             "id":  "11-1kg",
+                             "size":  "1kg",
+                             "price":  30,
+                             "originalPrice":  33
+                         }
+                     ]
+    },
+    {
+        "id":  12,
+        "name":  "Brinjal",
+        "price":  35,
+        "unit":  "kg",
+        "image":  "",
+        "discount":  12,
+        "originalPrice":  40,
+        "category":  "vegetables",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "12-500g",
+                             "size":  "500g",
+                             "price":  20,
+                             "originalPrice":  23
+                         },
+                         {
+                             "id":  "12-1kg",
+                             "size":  "1kg",
+                             "price":  35,
+                             "originalPrice":  40
+                         }
+                     ]
+    },
+    {
+        "id":  13,
+        "name":  "Fresh Apples",
+        "price":  120,
+        "unit":  "kg",
+        "image":  "",
+        "discount":  15,
+        "originalPrice":  140,
+        "category":  "fruits",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "13-500g",
+                             "size":  "500g",
+                             "price":  65,
+                             "originalPrice":  75
+                         },
+                         {
+                             "id":  "13-1kg",
+                             "size":  "1kg",
+                             "price":  120,
+                             "originalPrice":  140
+                         },
+                         {
+                             "id":  "13-2kg",
+                             "size":  "2kg",
+                             "price":  220,
+                             "originalPrice":  260
+                         }
+                     ]
+    },
+    {
+        "id":  14,
+        "name":  "Bananas",
+        "price":  50,
+        "unit":  "dozen",
+        "image":  "",
+        "discount":  10,
+        "originalPrice":  55,
+        "category":  "fruits",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "14-6pc",
+                             "size":  "6 pieces",
+                             "price":  30,
+                             "originalPrice":  33
+                         },
+                         {
+                             "id":  "14-12pc",
+                             "size":  "12 pieces",
+                             "price":  50,
+                             "originalPrice":  55
+                         }
+                     ]
+    },
+    {
+        "id":  15,
+        "name":  "Oranges",
+        "price":  80,
+        "unit":  "kg",
+        "image":  "",
+        "discount":  12,
+        "originalPrice":  90,
+        "category":  "fruits",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "15-500g",
+                             "size":  "500g",
+                             "price":  45,
+                             "originalPrice":  50
+                         },
+                         {
+                             "id":  "15-1kg",
+                             "size":  "1kg",
+                             "price":  80,
+                             "originalPrice":  90
+                         },
+                         {
+                             "id":  "15-2kg",
+                             "size":  "2kg",
+                             "price":  150,
+                             "originalPrice":  170
+                         }
+                     ]
+    },
+    {
+        "id":  16,
+        "name":  "Mangoes",
+        "price":  150,
+        "unit":  "kg",
+        "image":  "",
+        "discount":  20,
+        "originalPrice":  187,
+        "category":  "fruits",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "16-500g",
+                             "size":  "500g",
+                             "price":  80,
+                             "originalPrice":  100
+                         },
+                         {
+                             "id":  "16-1kg",
+                             "size":  "1kg",
+                             "price":  150,
+                             "originalPrice":  187
+                         },
+                         {
+                             "id":  "16-3kg",
+                             "size":  "3kg",
+                             "price":  400,
+                             "originalPrice":  500
+                         }
+                     ]
+    },
+    {
+        "id":  17,
+        "name":  "Grapes",
+        "price":  100,
+        "unit":  "kg",
+        "image":  "",
+        "discount":  15,
+        "originalPrice":  117,
+        "category":  "fruits",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "17-500g",
+                             "size":  "500g",
+                             "price":  55,
+                             "originalPrice":  65
+                         },
+                         {
+                             "id":  "17-1kg",
+                             "size":  "1kg",
+                             "price":  100,
+                             "originalPrice":  117
+                         }
+                     ]
+    },
+    {
+        "id":  18,
+        "name":  "Watermelon",
+        "price":  30,
+        "unit":  "kg",
+        "image":  "",
+        "discount":  10,
+        "originalPrice":  33,
+        "category":  "fruits",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "18-2kg",
+                             "size":  "2kg",
+                             "price":  55,
+                             "originalPrice":  62
+                         },
+                         {
+                             "id":  "18-5kg",
+                             "size":  "5kg",
+                             "price":  130,
+                             "originalPrice":  150
+                         }
+                     ]
+    },
+    {
+        "id":  19,
+        "name":  "Kale",
+        "price":  40,
+        "unit":  "bunch",
+        "image":  "",
+        "discount":  10,
+        "originalPrice":  44,
+        "category":  "leafy-greens",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "19-1bunch",
+                             "size":  "1 bunch",
+                             "price":  40,
+                             "originalPrice":  44
+                         },
+                         {
+                             "id":  "19-2bunch",
+                             "size":  "2 bunch",
+                             "price":  75,
+                             "originalPrice":  85
+                         }
+                     ]
+    },
+    {
+        "id":  20,
+        "name":  "Lettuce",
+        "price":  35,
+        "unit":  "bunch",
+        "image":  "",
+        "discount":  8,
+        "originalPrice":  38,
+        "category":  "leafy-greens",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "20-1bunch",
+                             "size":  "1 bunch",
+                             "price":  35,
+                             "originalPrice":  38
+                         }
+                     ]
+    },
+    {
+        "id":  21,
+        "name":  "Fresh Coriander",
+        "price":  20,
+        "unit":  "bunch",
+        "image":  "",
+        "discount":  5,
+        "originalPrice":  21,
+        "category":  "herbs",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "21-1bunch",
+                             "size":  "1 bunch",
+                             "price":  20,
+                             "originalPrice":  21
+                         },
+                         {
+                             "id":  "21-3bunch",
+                             "size":  "3 bunch",
+                             "price":  55,
+                             "originalPrice":  60
+                         }
+                     ]
+    },
+    {
+        "id":  22,
+        "name":  "Mint Leaves",
+        "price":  15,
+        "unit":  "bunch",
+        "image":  "",
+        "discount":  10,
+        "originalPrice":  16,
+        "category":  "herbs",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "22-1bunch",
+                             "size":  "1 bunch",
+                             "price":  15,
+                             "originalPrice":  16
+                         }
+                     ]
+    },
+    {
+        "id":  23,
+        "name":  "Basmati Rice",
+        "price":  80,
+        "unit":  "kg",
+        "image":  "",
+        "discount":  15,
+        "originalPrice":  94,
+        "category":  "grains",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "23-1kg",
+                             "size":  "1kg",
+                             "price":  80,
+                             "originalPrice":  94
+                         },
+                         {
+                             "id":  "23-5kg",
+                             "size":  "5kg",
+                             "price":  375,
+                             "originalPrice":  450
+                         },
+                         {
+                             "id":  "23-10kg",
+                             "size":  "10kg",
+                             "price":  700,
+                             "originalPrice":  850
+                         }
+                     ]
+    },
+    {
+        "id":  24,
+        "name":  "Wheat Flour",
+        "price":  45,
+        "unit":  "kg",
+        "image":  "",
+        "discount":  10,
+        "originalPrice":  50,
+        "category":  "grains",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "24-1kg",
+                             "size":  "1kg",
+                             "price":  45,
+                             "originalPrice":  50
+                         },
+                         {
+                             "id":  "24-5kg",
+                             "size":  "5kg",
+                             "price":  210,
+                             "originalPrice":  240
+                         },
+                         {
+                             "id":  "24-10kg",
+                             "size":  "10kg",
+                             "price":  400,
+                             "originalPrice":  460
+                         }
+                     ]
+    },
+    {
+        "id":  25,
+        "name":  "Fresh Milk",
+        "price":  60,
+        "unit":  "liter",
+        "image":  "",
+        "discount":  5,
+        "originalPrice":  63,
+        "category":  "dairy",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "25-500ml",
+                             "size":  "500ml",
+                             "price":  35,
+                             "originalPrice":  37
+                         },
+                         {
+                             "id":  "25-1l",
+                             "size":  "1 liter",
+                             "price":  60,
+                             "originalPrice":  63
+                         }
+                     ]
+    },
+    {
+        "id":  26,
+        "name":  "Paneer",
+        "price":  90,
+        "unit":  "250g",
+        "image":  "",
+        "discount":  12,
+        "originalPrice":  102,
+        "category":  "dairy",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "26-250g",
+                             "size":  "250g",
+                             "price":  90,
+                             "originalPrice":  102
+                         },
+                         {
+                             "id":  "26-500g",
+                             "size":  "500g",
+                             "price":  170,
+                             "originalPrice":  195
+                         }
+                     ]
+    },
+    {
+        "id":  27,
+        "name":  "Organic Tomatoes",
+        "price":  55,
+        "unit":  "kg",
+        "image":  "",
+        "discount":  15,
+        "originalPrice":  64,
+        "category":  "organic",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "27-500g",
+                             "size":  "500g",
+                             "price":  30,
+                             "originalPrice":  35
+                         },
+                         {
+                             "id":  "27-1kg",
+                             "size":  "1kg",
+                             "price":  55,
+                             "originalPrice":  64
+                         }
+                     ]
+    },
+    {
+        "id":  28,
+        "name":  "Organic Carrots",
+        "price":  50,
+        "unit":  "kg",
+        "image":  "",
+        "discount":  10,
+        "originalPrice":  55,
+        "category":  "organic",
+        "inStock":  true,
+        "variants":  [
+                         {
+                             "id":  "28-500g",
+                             "size":  "500g",
+                             "price":  28,
+                             "originalPrice":  31
+                         },
+                         {
+                             "id":  "28-1kg",
+                             "size":  "1kg",
+                             "price":  50,
+                             "originalPrice":  55
+                         }
+                     ]
+    }
+]
