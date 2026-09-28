@@ -71,7 +71,7 @@ const OrderConfirmedHero = ({ order }) => {
       </div>
 
       {/* Order Status Banner */}
-      <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between text-xs text-gray-600 bg-emerald-50/50 rounded-lg p-2.5">
+      <div className="mt-4 pt-3 border-t border-gray-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-gray-600 bg-emerald-50/50 rounded-lg p-2.5">
         <div className="flex items-center gap-2">
           <span className="flex h-2 w-2 rounded-full bg-[#046a38] animate-pulse" />
           <span className="font-semibold text-gray-800">
@@ -81,19 +81,21 @@ const OrderConfirmedHero = ({ order }) => {
             {order?.order_status || order?.status || "CONFIRMED"}
           </span>
         </div>
-        <span className="text-[11px] text-gray-500">
-          Delivery:{" "}
-          <span className="font-semibold text-gray-800">
-            {order?.delivery_type
-              ? `${order.delivery_type.charAt(0) + order.delivery_type.slice(1).toLowerCase()}`
-              : "Standard"}
+        <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+          <span className="text-gray-500">Delivery:</span>
+          <span className="font-bold text-gray-900">
+            {String(order?.delivery_type || "").toUpperCase() === "SCHEDULED"
+              ? "Scheduled Delivery"
+              : String(order?.delivery_type || "").toUpperCase() === "EXPRESS"
+              ? "Express Delivery"
+              : "Standard Delivery"}
           </span>
           {(order?.delivery_slot_name || order?.slot_name) && (
-            <span className="ml-1 font-semibold text-purple-700">
-              ({order.delivery_slot_name || order.slot_name})
+            <span className="font-semibold text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200">
+              {order.delivery_slot_name || order.slot_name}
             </span>
           )}
-        </span>
+        </div>
       </div>
     </div>
   );

@@ -12,6 +12,8 @@ import {
   formatDate,
   price,
   labelFrom,
+  formatVariantSize,
+  formatCleanQty,
 } from "./subscriptionUtils";
 
 const DetailModal = ({
@@ -76,14 +78,30 @@ const DetailModal = ({
                 </h3>
                 <StatusPill status={detail.status} />
               </div>
-              <p className="text-sm font-semibold text-gray-500">
-                {detail.variant_name} - {detail.quantity} {detail.quantity_unit}
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                {(() => {
+                  const size = formatVariantSize(detail);
+                  const qty = formatCleanQty(detail.quantity);
+                  return (
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800 border border-emerald-200/80">
+                      {size ? `${size} , ` : ""}Qty-{qty}
+                    </span>
+                  );
+                })()}
+              </div>
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {[
+              [
+                "Item / Size",
+                (() => {
+                  const size = formatVariantSize(detail);
+                  const qty = formatCleanQty(detail.quantity);
+                  return size ? `${size} , Qty-${qty}` : `Qty-${qty}`;
+                })(),
+              ],
               ["Plan", labelFrom(PLAN_TYPES, detail.plan_type)],
               ["Frequency", labelFrom(DEFAULT_FREQUENCIES, detail.frequency)],
               ["Slot", labelFrom(DEFAULT_DELIVERY_SLOTS, detail.delivery_slot)],

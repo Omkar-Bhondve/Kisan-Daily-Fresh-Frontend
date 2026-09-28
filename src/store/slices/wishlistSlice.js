@@ -31,10 +31,14 @@ const extractItems = (data) => {
   }
 
   const rawItems = data.wishlist_items ?? data.items ?? [];
-  const totalItems = data.total_items ?? rawItems.length;
+  // Deduplicate by product_id — keep the last occurrence in case of server dupes
+  const seen = new Map();
+  rawItems.forEach((item) => seen.set(String(item.product_id), item));
+  const uniqueItems = Array.from(seen.values()).map(normalizeItem);
+  // Always use deduplicated list length — server's total_items may include dupes
   return {
-    items: rawItems.map(normalizeItem),
-    count: typeof totalItems === "number" ? totalItems : rawItems.length,
+    items: uniqueItems,
+    count: uniqueItems.length,
   };
 };
 
@@ -89,6 +93,9 @@ export const createWishlistSlice = (set, get) => ({
         ? (productId.product_id ?? productId.id)
         : productId;
 
+    // Guard: skip API call if already in wishlist
+    if (get().isInWishlist(pid)) return true;
+
     set({ wishlist_loading: true });
     try {
       const res = await fetch(`${WISHLIST_BASE}/add`, {
@@ -140,10 +147,6 @@ export const createWishlistSlice = (set, get) => ({
       if (!res.ok || !json.success)
         throw new Error(json.message || "Failed to remove from wishlist");
 
-      // Sync count from response if available
-      if (json.data?.total_items !== undefined) {
-        set({ wishlist_count: json.data.total_items });
-      }
       return true;
     } catch (err) {
       await get().fetchWishlist(); // revert on failure

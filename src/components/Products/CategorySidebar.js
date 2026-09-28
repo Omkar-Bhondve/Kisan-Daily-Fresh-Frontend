@@ -179,13 +179,6 @@ const CategorySidebar = ({
         </div>
       </div>
 
-      <div>
-        <h3 className={`${mobileMode ? 'text-sm' : 'text-xl'} mb-4 font-bold text-gray-900`}>Availability</h3>
-        <label className="flex cursor-pointer items-center space-x-3">
-          <input type="checkbox" className="h-4 w-4 rounded text-[#2E7B52]" defaultChecked />
-          <span className={`${mobileMode ? 'text-sm' : ''} text-gray-700`}>In Stock Only</span>
-        </label>
-      </div>
     </div>
   );
 };

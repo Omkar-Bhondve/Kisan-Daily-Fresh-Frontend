@@ -37,6 +37,7 @@ const SubscriptionsSection = () => {
   const [modalProductId, setModalProductId] = useState("");
   const [modalVariantId, setModalVariantId] = useState("");
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
 
   const {
     subscription_config,
@@ -267,13 +268,104 @@ const SubscriptionsSection = () => {
         </div>
       </div>
 
-      <div className="-mx-1 mb-5 flex gap-2 overflow-x-auto px-1 pb-2 [scrollbar-width:none]">
+      {/* Mobile: filter trigger button */}
+      <div className="mb-5 sm:hidden">
+        <button
+          type="button"
+          onClick={() => setFilterSheetOpen(true)}
+          className="flex w-full items-center justify-between rounded-2xl border border-gray-200 bg-white px-4 py-3.5 shadow-sm active:bg-gray-50"
+        >
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary-50">
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5 text-primary-600" viewBox="0 0 20 20" fill="currentColor">
+                <path fillRule="evenodd" d="M3 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM5 9a1 1 0 011-1h8a1 1 0 110 2H6a1 1 0 01-1-1zm2 4a1 1 0 011-1h4a1 1 0 110 2H8a1 1 0 01-1-1z" clipRule="evenodd" />
+              </svg>
+            </span>
+            <div className="text-left">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">Filter by status</p>
+              <p className="text-sm font-extrabold text-gray-800">
+                {STATUS_TABS.find((t) => t.value === status)?.label || "All Subscriptions"}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {status !== "" && (
+              <span className="rounded-full bg-primary-600 px-2 py-0.5 text-[10px] font-extrabold text-white">Active</span>
+            )}
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-gray-400" viewBox="0 0 20 20" fill="currentColor">
+              <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.085l3.71-3.855a.75.75 0 111.08 1.04l-4.25 4.415a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z" clipRule="evenodd" />
+            </svg>
+          </div>
+        </button>
+      </div>
+
+      {/* Mobile: bottom-sheet filter panel */}
+      {filterSheetOpen && (
+        <div className="fixed inset-0 z-50 sm:hidden" style={{ isolation: "isolate" }}>
+          {/* Backdrop */}
+          <div
+            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+            onClick={() => setFilterSheetOpen(false)}
+          />
+          {/* Sheet */}
+          <div
+            className="absolute bottom-0 left-0 right-0 rounded-t-3xl bg-white shadow-2xl"
+            style={{ animation: "slideUp 0.25s ease-out" }}
+          >
+            {/* Handle */}
+            <div className="flex justify-center pt-3 pb-1">
+              <div className="h-1 w-10 rounded-full bg-gray-200" />
+            </div>
+            {/* Header */}
+            <div className="flex items-center justify-between px-5 py-3">
+              <h3 className="text-base font-extrabold text-gray-900">Filter Subscriptions</h3>
+              <button
+                type="button"
+                onClick={() => setFilterSheetOpen(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-gray-500"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                  <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+                </svg>
+              </button>
+            </div>
+            {/* Options */}
+            <div className="px-4 pb-8 pt-1 space-y-2">
+              {STATUS_TABS.map((tab) => {
+                const isActive = status === tab.value;
+                return (
+                  <button
+                    key={tab.value}
+                    type="button"
+                    onClick={() => { setStatus(tab.value); setFilterSheetOpen(false); }}
+                    className={`flex w-full items-center justify-between rounded-2xl px-4 py-3.5 text-sm font-bold transition ${
+                      isActive
+                        ? "bg-primary-600 text-white shadow-md shadow-primary-600/20"
+                        : "bg-gray-50 text-gray-700 active:bg-gray-100"
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    {isActive && (
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                        <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                      </svg>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Desktop: tab pills */}
+      <div className="mb-5 hidden gap-2 sm:flex">
         {STATUS_TABS.map((tab) => (
           <button
             key={tab.label}
             type="button"
             onClick={() => setStatus(tab.value)}
-            className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold transition sm:px-4 sm:text-sm ${
+            className={`shrink-0 rounded-xl px-4 py-2 text-sm font-bold transition ${
               status === tab.value
                 ? "bg-primary-600 text-white shadow-md shadow-primary-600/15"
                 : "bg-gray-100 text-gray-600 hover:bg-gray-200"

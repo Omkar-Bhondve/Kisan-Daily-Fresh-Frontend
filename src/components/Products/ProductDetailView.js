@@ -53,10 +53,15 @@ const ProductDetailView = ({
 
   const productId = product.product_id ?? product.id;
 
-  // Keep selectedVariant in sync when product.variants loads or updates asynchronously,
-  // or when an item for this product exists in the cart.
+  // Track whether the initial cart→variant sync has already been done.
+  // After it fires once, cart changes should NOT override the user's manual selection.
+  const cartSyncDoneRef = React.useRef(false);
+
+  // ONE-SHOT: on mount, if the product is already in the cart, start from that variant.
   useEffect(() => {
+    if (cartSyncDoneRef.current) return;
     if (!product?.variants?.length) return;
+
     const inCartItem = cart.find(
       (item) => String(item.product_id ?? item.id) === String(productId)
     );
@@ -71,11 +76,19 @@ const ProductDetailView = ({
       );
       if (matched) {
         setSelectedVariant(matched);
+        cartSyncDoneRef.current = true;
         return;
       }
     }
 
-    // Keep existing selection if valid in updated variants list, otherwise default to first variant
+    cartSyncDoneRef.current = true;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // When product.variants loads/changes asynchronously (e.g. cache miss → API arrives),
+  // keep the selected variant valid — but do NOT react to cart changes.
+  useEffect(() => {
+    if (!product?.variants?.length) return;
+
     setSelectedVariant((prev) => {
       if (!prev) return product.variants[0];
       const prevVid = String(prev.product_variant_id ?? prev.variant_id ?? prev.id ?? '');
@@ -84,7 +97,7 @@ const ProductDetailView = ({
       );
       return stillExists || product.variants[0];
     });
-  }, [product?.variants, productId, cart]);
+  }, [product?.variants, productId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Robust variant-aware cart item lookup
   const cartItem = React.useMemo(() => {

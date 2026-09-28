@@ -4,12 +4,15 @@ import {
   FaTruck,
   FaMotorcycle,
   FaCalendarAlt,
-  FaBolt,
   FaHeadset,
-  FaFileInvoice,
+  FaStickyNote,
 } from "react-icons/fa";
+import useStore from "../../../store/useStore";
 
 const OrderConfirmedInfoGrid = ({ order, onDownloadInvoice, onChatSupport }) => {
+  const { cart_meta } = useStore();
+  const deliveryOptions = cart_meta?.delivery_options || [];
+
   const deliveryName =
     order?.delivery_name ||
     order?.delivery_address?.name ||
@@ -40,9 +43,18 @@ const OrderConfirmedInfoGrid = ({ order, onDownloadInvoice, onChatSupport }) => 
     order?.address?.mobile ||
     "";
 
-  // Dynamic delivery option details
+  // Dynamic delivery option details from API
   const rawDeliveryType = String(order?.delivery_type || "STANDARD").toUpperCase();
-  const deliveryFeeNum = parseFloat(order?.delivery_fee ?? 0);
+
+  const matchedOpt = deliveryOptions.find(
+    (o) => String(o.type).toUpperCase() === rawDeliveryType
+  );
+
+  let deliveryFeeNum = parseFloat(order?.delivery_fee ?? 0);
+  if (matchedOpt && matchedOpt.fee != null) {
+    deliveryFeeNum = Number(matchedOpt.fee);
+  }
+
   const slotText =
     order?.delivery_slot_name ||
     order?.slot_name ||
@@ -50,36 +62,42 @@ const OrderConfirmedInfoGrid = ({ order, onDownloadInvoice, onChatSupport }) => 
       ? order.notes.replace("Time slot:", "").trim()
       : "");
 
+  // Clean notes: strip "Time slot: ..." prefix (shown separately on Delivery card)
+  const cleanNotes = order?.clean_notes !== undefined
+    ? order.clean_notes
+    : (order?.notes || "").replace(/Time slot:\s*[^|]+(\s*\|\s*)?/i, "").trim();
+
   const getDeliveryConfig = (type) => {
     switch (type) {
       case "EXPRESS":
         return {
-          title: "Express Delivery (30 Min)",
+          title: matchedOpt?.title || matchedOpt?.name || "Express Delivery (30 Min)",
           Icon: FaMotorcycle,
           colorClass: "text-amber-600",
+          badge: matchedOpt?.badge || "⚡ 30 Mins",
+          badgeClass: "bg-amber-50 text-amber-700 border-amber-200",
         };
       case "SCHEDULED":
         return {
-          title: "Scheduled Delivery",
+          title: matchedOpt?.title || matchedOpt?.name || "Scheduled Delivery",
           Icon: FaCalendarAlt,
-          colorClass: "text-purple-600",
+          colorClass: "text-[#046a38]",
+          badge: "",
+          badgeClass: "bg-emerald-50 text-[#046a38] border-emerald-200",
         };
       case "STANDARD":
-        return {
-          title: "Standard Delivery",
-          Icon: FaTruck,
-          colorClass: "text-emerald-600",
-        };
       default:
         return {
-          title: `${type.charAt(0) + type.slice(1).toLowerCase()} Delivery`,
+          title: matchedOpt?.title || matchedOpt?.name || "Standard Delivery",
           Icon: FaTruck,
-          colorClass: "text-emerald-600",
+          colorClass: "text-blue-600",
+          badge: matchedOpt?.badge || "📦 Standard",
+          badgeClass: "bg-blue-50 text-blue-700 border-blue-200",
         };
     }
   };
 
-  const { title: deliveryTitle, Icon: DeliveryIcon, colorClass } =
+  const { title: deliveryTitle, Icon: DeliveryIcon, colorClass, badge, badgeClass } =
     getDeliveryConfig(rawDeliveryType);
 
   return (
@@ -111,21 +129,24 @@ const OrderConfirmedInfoGrid = ({ order, onDownloadInvoice, onChatSupport }) => 
       {/* 2. Dynamic Delivery Option Card */}
       <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm flex flex-col justify-between">
         <div>
-          <div className="flex items-center gap-2 text-xs font-bold text-gray-900 mb-2">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-gray-900 mb-2">
             <DeliveryIcon className={`h-4 w-4 ${colorClass}`} />
             <span>Delivery Option</span>
           </div>
-          <p className={`text-xs font-bold ${colorClass}`}>{deliveryTitle}</p>
+          <p className={`text-xs sm:text-sm font-bold ${colorClass}`}>{deliveryTitle}</p>
           {slotText && (
-            <p className="text-[11px] font-semibold text-gray-700 mt-1">
-              🗓️ {slotText}
+            <p className="text-[11px] font-semibold text-gray-700 mt-1 flex items-center gap-1">
+              <span>🗓️</span>
+              <span className="bg-purple-50 text-purple-700 px-1.5 py-0.5 rounded border border-purple-200 font-bold">
+                {slotText}
+              </span>
             </p>
           )}
-          <p className="text-[11px] text-gray-500 mt-1 font-medium">
-            {deliveryFeeNum === 0
-              ? "FREE Delivery"
-              : `Delivery Fee: ₹${deliveryFeeNum.toFixed(2)}`}
-          </p>
+          {deliveryFeeNum > 0 && (
+            <p className="text-[11px] font-semibold mt-2 text-gray-700">
+              Delivery Fee: <strong className="text-gray-900">₹{deliveryFeeNum.toFixed(2)}</strong>
+            </p>
+          )}
         </div>
       </div>
 
@@ -148,24 +169,20 @@ const OrderConfirmedInfoGrid = ({ order, onDownloadInvoice, onChatSupport }) => 
         </button>
       </div>
 
-      {/* 4. Invoice Card */}
-      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm flex flex-col justify-between">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-bold text-gray-900 mb-2">
-            <FaFileInvoice className="h-4 w-4 text-[#046a38]" />
-            <span>Invoice</span>
+      {/* 4. Delivery Notes Card — only shown when notes exist */}
+      {cleanNotes && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 shadow-sm flex flex-col justify-between">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-bold text-gray-900 mb-2">
+              <FaStickyNote className="h-4 w-4 text-amber-500" />
+              <span>Delivery Notes</span>
+            </div>
+            <p className="text-xs text-amber-900 leading-relaxed font-medium break-words whitespace-pre-line">
+              {cleanNotes}
+            </p>
           </div>
-          <p className="text-xs text-gray-500">
-            Download your tax invoice for this order.
-          </p>
         </div>
-        <button
-          onClick={onDownloadInvoice}
-          className="mt-3 w-full rounded-lg bg-[#046a38] py-1.5 text-xs font-bold text-white hover:bg-[#03522b] transition shadow-sm"
-        >
-          Download Invoice
-        </button>
-      </div>
+      )}
     </div>
   );
 };

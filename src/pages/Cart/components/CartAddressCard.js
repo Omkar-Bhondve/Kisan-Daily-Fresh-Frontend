@@ -5,6 +5,7 @@ import SavedAddressCard from "../../Checkout/steps/components/SavedAddressCard";
 import CheckoutEditModal from "../../Checkout/steps/components/CheckoutEditModal";
 
 const CartAddressCard = ({
+  selectedAddress,
   defaultAddress,
   userAddresses = [],
   selectedAddressId,
@@ -19,6 +20,13 @@ const CartAddressCard = ({
   pincodeMessage,
   pincodeData,
 }) => {
+  const activeAddress = selectedAddress || defaultAddress;
+  const isDefault = Boolean(
+    activeAddress?.is_default === true ||
+    activeAddress?.is_default === 1 ||
+    activeAddress?.is_default === "1" ||
+    activeAddress?.is_default === "true"
+  );
   const [addressExpanded, setAddressExpanded] = useState(true);
   const [isManagingAddress, setIsManagingAddress] = useState(false);
   const [showNewAddressForm, setShowNewAddressForm] = useState(false);
@@ -48,7 +56,7 @@ const CartAddressCard = ({
         <div className="flex items-center gap-2">
           <FaMapMarkerAlt className="h-5 w-5 text-[#046a38]" />
           <h2 className="text-base font-bold text-gray-900">
-            Default Delivery Address
+            Delivery Address
           </h2>
         </div>
         <button
@@ -66,26 +74,69 @@ const CartAddressCard = ({
 
       {addressExpanded && (
         <div className="mt-3 pt-2 border-t border-gray-100">
-          {!isManagingAddress ? (
-            /* Selected / Default Address Summary */
+          {!isAuthenticated ? (
+            /* Unauthenticated Prompt */
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-2">
+              <div className="space-y-1 text-xs sm:text-sm text-gray-600">
+                <p className="font-semibold text-gray-800">
+                  Please login to select or add your delivery address
+                </p>
+                <p className="text-gray-500 text-xs">
+                  Login is required to check delivery availability and place orders.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onRequireAuth}
+                className="shrink-0 self-start sm:self-center rounded-xl bg-[#046a38] px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm transition hover:bg-[#03522b] active:scale-95"
+              >
+                Login to Continue
+              </button>
+            </div>
+          ) : !activeAddress ? (
+            /* Authenticated but No Address Added */
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-2">
+              <div className="space-y-1 text-xs sm:text-sm text-gray-600">
+                <p className="font-semibold text-gray-800">
+                  No delivery address found
+                </p>
+                <p className="text-gray-500 text-xs">
+                  Please add a delivery address to check delivery availability and proceed.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsManagingAddress(true);
+                  setShowNewAddressForm(true);
+                }}
+                className="shrink-0 self-start sm:self-center rounded-xl bg-[#046a38] px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm transition hover:bg-[#03522b] active:scale-95"
+              >
+                + Add Address
+              </button>
+            </div>
+          ) : !isManagingAddress ? (
+            /* Selected Address Summary */
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-1.5 text-xs sm:text-sm text-gray-700">
                 <div className="flex items-center gap-2 font-bold text-gray-900">
-                  <span>{defaultAddress?.address_type || "Home"} (Default)</span>
-                  <span className="rounded bg-[#046a38] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase tracking-wider">
-                    DEFAULT
-                  </span>
+                  <span>{activeAddress?.address_type || "Home"}</span>
+                  {isDefault && (
+                    <span className="rounded bg-[#046a38] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase tracking-wider">
+                      DEFAULT
+                    </span>
+                  )}
                 </div>
                 <p className="text-gray-600">
-                  {defaultAddress?.name ? `${defaultAddress.name}, ` : ""}
-                  {defaultAddress?.address || defaultAddress?.street || ""}
-                  {defaultAddress?.locality ? `, ${defaultAddress.locality}` : ""}
-                  {defaultAddress?.city ? `, ${defaultAddress.city}` : ""}
-                  {defaultAddress?.pincode ? ` - ${defaultAddress.pincode}` : ""}
-                  {defaultAddress?.state ? `, ${defaultAddress.state}` : ""}
+                  {activeAddress?.name ? `${activeAddress.name}, ` : ""}
+                  {activeAddress?.address || activeAddress?.street || ""}
+                  {activeAddress?.locality ? `, ${activeAddress.locality}` : ""}
+                  {activeAddress?.city ? `, ${activeAddress.city}` : ""}
+                  {activeAddress?.pincode ? ` - ${activeAddress.pincode}` : ""}
+                  {activeAddress?.state ? `, ${activeAddress.state}` : ""}
                 </p>
                 <p className="text-gray-600 font-medium">
-                  Mobile: {defaultAddress?.mobile || defaultAddress?.phone || "9876543210"}
+                  Mobile: {activeAddress?.mobile || activeAddress?.phone || ""}
                 </p>
 
                 {/* Serviceability Status Badge */}
@@ -171,7 +222,7 @@ const CartAddressCard = ({
                         <SavedAddressCard
                           key={addr.address_id ?? addr.id}
                           addr={addr}
-                          selectedId={selectedAddressId || (defaultAddress?.address_id ?? defaultAddress?.id)}
+                          selectedId={selectedAddressId || (activeAddress?.address_id ?? activeAddress?.id)}
                           showForm={showNewAddressForm}
                           onSelect={() => handleSelect(addr)}
                           onEdit={() => setEditingAddress(addr)}

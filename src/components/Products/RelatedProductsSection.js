@@ -9,7 +9,7 @@ import Loader from '../Loader';
 import { buildApiUrl } from '../../utils/api';
 import { normalizeProductCard } from '../../utils/normalizeProductCard';
 
-const RelatedProductsSection = ({ productId }) => {
+const RelatedProductsSection = ({ productId, categoryId, categoryName }) => {
   const navigate = useNavigate();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -64,10 +64,10 @@ const RelatedProductsSection = ({ productId }) => {
         </div>
         <button
           type="button"
-          onClick={() => navigate('/products')}
+          onClick={() => navigate(categoryId ? `/products/${categoryId}` : '/products')}
           className="flex items-center gap-1.5 rounded-full border border-primary-200 bg-white px-4 py-2 text-xs font-bold text-primary-600 shadow-sm transition hover:bg-primary-600 hover:text-white sm:px-5 sm:py-2.5 sm:text-sm"
         >
-          View All
+          {categoryName ? `View All in ${categoryName}` : 'View All'}
           <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
           </svg>

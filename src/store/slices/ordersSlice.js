@@ -1,27 +1,78 @@
 import { apiFetch, buildApiUrl } from '../../utils/apiFetch';
 import { getCookie } from '../../utils/cookies';
 
-const normalizeOrder = (order = {}) => ({
-  ...order,
-  order_id:       order.order_id ?? order.id,
-  order_number:   order.order_number ?? `#${order.order_id ?? order.id}`,
-  status:         (order.order_status ?? order.status ?? 'PENDING').toUpperCase(),
-  order_status:   (order.order_status ?? order.status ?? 'PENDING').toUpperCase(),
-  payment_status: (order.payment_status ?? 'UNPAID').toUpperCase(),
-  payment_method: (order.payment_method ?? 'COD').toUpperCase(),
-  delivery_type:  (order.delivery_type ?? 'STANDARD').toUpperCase(),
-  delivery_fee:   parseFloat(order.delivery_fee ?? 0),
-  total:          parseFloat(order.total_amount ?? order.total ?? 0),
-  total_amount:   parseFloat(order.total_amount ?? order.total ?? 0),
-  placed_at:      order.placed_at ?? order.created_at ?? new Date().toISOString(),
-  created_at:     order.created_at ?? order.placed_at ?? new Date().toISOString(),
-  items:          order.items ?? [],
-});
+const normalizeOrder = (order = {}) => {
+  const rawNotes = String(order.notes ?? '');
+
+  // Extract slot from all possible backend property names or notes
+  let slotName =
+    order.delivery_slot ||
+    order.delivery_slot_name ||
+    order.slot_name ||
+    order.time_slot ||
+    order.delivery_time_slot ||
+    order.delivery_time ||
+    order.slot ||
+    '';
+
+  // If not found in explicit fields, parse from notes if present
+  if (!slotName && rawNotes.includes('Time slot:')) {
+    const match = rawNotes.match(/Time slot:\s*([^|]+)/i);
+    if (match && match[1]) {
+      slotName = match[1].trim();
+    }
+  }
+
+  // Determine delivery_type: check delivery_type, delivery_option, or infer from slot
+  let resolvedDeliveryType = String(order.delivery_type ?? order.delivery_option ?? '').trim().toUpperCase();
+  if (!resolvedDeliveryType || resolvedDeliveryType === 'STANDARD') {
+    if (slotName || rawNotes.includes('Time slot:')) {
+      resolvedDeliveryType = 'SCHEDULED';
+    } else if (!resolvedDeliveryType) {
+      resolvedDeliveryType = 'STANDARD';
+    }
+  }
+
+  const isSched = resolvedDeliveryType === 'SCHEDULED';
+  const deliveryFee = isSched ? 0 : parseFloat(order.delivery_fee ?? 0);
+
+  // Clean notes so "Time slot: ..." doesn't clutter user notes display if separate slot display is shown
+  let cleanNotes = rawNotes;
+  if (cleanNotes.includes('Time slot:')) {
+    cleanNotes = cleanNotes.replace(/Time slot:\s*[^|]+(\s*\|\s*)?/i, '').trim();
+  }
+
+  return {
+    ...order,
+    order_id:           order.order_id ?? order.id,
+    order_number:       order.order_number ?? `#${order.order_id ?? order.id}`,
+    status:             (order.order_status ?? order.status ?? 'PENDING').toUpperCase(),
+    order_status:       (order.order_status ?? order.status ?? 'PENDING').toUpperCase(),
+    payment_status:     (order.payment_status ?? 'UNPAID').toUpperCase(),
+    payment_method:     (order.payment_method ?? 'COD').toUpperCase(),
+    delivery_type:      resolvedDeliveryType,
+    delivery_fee:       deliveryFee,
+    delivery_slot_name: slotName || order.delivery_slot_name || null,
+    slot_name:          slotName || order.slot_name || null,
+    time_slot:          slotName || order.time_slot || null,
+    delivery_slot:      slotName || order.delivery_slot || null,
+    delivery_date:      order.delivery_date || order.scheduled_date || null,
+    scheduled_date:     order.scheduled_date || order.delivery_date || null,
+    clean_notes:        cleanNotes,
+    notes:              order.notes,
+    total:              parseFloat(order.total_amount ?? order.total ?? 0),
+    total_amount:       parseFloat(order.total_amount ?? order.total ?? 0),
+    placed_at:          order.placed_at ?? order.created_at ?? new Date().toISOString(),
+    created_at:         order.created_at ?? order.placed_at ?? new Date().toISOString(),
+    items:              order.items ?? [],
+  };
+};
 
 export const createOrdersSlice = (set, get) => ({
   orders:              [],
   orders_loading:      false,
   orders_error:        null,
+  orders_pagination:   { page: 1, total_pages: 1, total_orders: 0, limit: 10 },
   current_order:       null,
   place_order_loading: false,
   place_order_error:   null,
@@ -30,18 +81,52 @@ export const createOrdersSlice = (set, get) => ({
   tracking_error:      null,
 
   // GET /api/v1/customer/orders
-  fetchOrders: async ({ page = 1, limit = 20, status } = {}) => {
+  fetchOrders: async ({ page = 1, limit = 10, status } = {}) => {
     set({ orders_loading: true, orders_error: null });
     try {
       const params = new URLSearchParams({ page, limit });
       if (status) params.set('status', status);
       const json   = await apiFetch(`api/v1/customer/orders?${params}`);
       const orders = (json.data?.orders ?? json.data ?? []).map(normalizeOrder);
-      set({ orders, orders_loading: false });
+      const pagination = {
+        page:         json.data?.page         ?? json.data?.current_page  ?? page,
+        total_pages:  json.data?.total_pages  ?? json.data?.last_page     ?? 1,
+        total_orders: json.data?.total_orders ?? json.data?.total         ?? orders.length,
+        limit,
+      };
+      set({ orders, orders_pagination: pagination, orders_loading: false });
       return orders;
     } catch (err) {
       set({ orders_error: err.message, orders_loading: false });
       return [];
+    }
+  },
+
+  // Append next page to existing orders list
+  fetchMoreOrders: async ({ status } = {}) => {
+    const { orders_pagination, orders_loading } = get();
+    if (orders_loading) return;
+    const nextPage = (orders_pagination.page ?? 1) + 1;
+    if (nextPage > orders_pagination.total_pages) return;
+    set({ orders_loading: true, orders_error: null });
+    try {
+      const params = new URLSearchParams({ page: nextPage, limit: orders_pagination.limit ?? 10 });
+      if (status) params.set('status', status);
+      const json      = await apiFetch(`api/v1/customer/orders?${params}`);
+      const newOrders = (json.data?.orders ?? json.data ?? []).map(normalizeOrder);
+      const pagination = {
+        page:         json.data?.page         ?? json.data?.current_page  ?? nextPage,
+        total_pages:  json.data?.total_pages  ?? json.data?.last_page     ?? orders_pagination.total_pages,
+        total_orders: json.data?.total_orders ?? json.data?.total         ?? orders_pagination.total_orders,
+        limit:        orders_pagination.limit,
+      };
+      set((state) => ({
+        orders: [...state.orders, ...newOrders],
+        orders_pagination: pagination,
+        orders_loading: false,
+      }));
+    } catch (err) {
+      set({ orders_error: err.message, orders_loading: false });
     }
   },
 
@@ -52,6 +137,7 @@ export const createOrdersSlice = (set, get) => ({
     payment_method,
     notes = '',
     delivery_type = '',
+    delivery_fee = null,
     delivery_slot_id = null,
     delivery_slot_name = null,
     time_slot = '',
@@ -86,6 +172,8 @@ export const createOrdersSlice = (set, get) => ({
     }
 
     try {
+      const isSched = String(delivery_type || '').toUpperCase() === 'SCHEDULED';
+      const slotVal = String(delivery_slot_name || time_slot || '').trim();
       const orderBody = {
         address_id:     Number(address_id),
         payment_method,
@@ -93,14 +181,25 @@ export const createOrdersSlice = (set, get) => ({
         delivery_type:  String(delivery_type || 'EXPRESS').toUpperCase(),
       };
 
+      if (delivery_fee != null || isSched) {
+        orderBody.delivery_fee = isSched ? 0 : Number(delivery_fee);
+      }
       if (delivery_slot_id != null) {
         orderBody.delivery_slot_id = Number(delivery_slot_id);
       }
-      if (delivery_slot_name || time_slot) {
-        orderBody.delivery_slot_name = String(delivery_slot_name || time_slot);
+      if (slotVal) {
+        orderBody.delivery_slot_name = slotVal;
+        orderBody.slot_name = slotVal;
+        orderBody.time_slot = slotVal;
+        orderBody.delivery_slot = slotVal;
       }
-      if (notes && String(notes).trim()) {
-        orderBody.notes = String(notes).trim();
+
+      let finalNotes = notes ? String(notes).trim() : '';
+      if (isSched && slotVal && !finalNotes.includes(slotVal)) {
+        finalNotes = finalNotes ? `Time slot: ${slotVal} | ${finalNotes}` : `Time slot: ${slotVal}`;
+      }
+      if (finalNotes) {
+        orderBody.notes = finalNotes;
       }
 
       const json = await apiFetch('api/v1/customer/orders/place', {
@@ -110,13 +209,26 @@ export const createOrdersSlice = (set, get) => ({
 
       const rawOrder = json.data?.order ?? json.data ?? {};
       const orderItems = json.data?.items ?? rawOrder.items ?? [];
+      const resolvedFee = isSched
+        ? 0
+        : (delivery_fee != null ? Number(delivery_fee) : rawOrder.delivery_fee);
+      const resolvedSlot = slotVal || rawOrder.delivery_slot_name || rawOrder.slot_name || rawOrder.time_slot;
+
       const order = normalizeOrder({
         ...rawOrder,
+        delivery_type: delivery_type ? String(delivery_type).toUpperCase() : (rawOrder.delivery_type || (resolvedSlot ? 'SCHEDULED' : 'STANDARD')),
+        delivery_fee: resolvedFee != null ? resolvedFee : rawOrder.delivery_fee,
+        delivery_slot_id: delivery_slot_id != null ? Number(delivery_slot_id) : rawOrder.delivery_slot_id,
+        delivery_slot_name: resolvedSlot,
+        slot_name: resolvedSlot,
+        time_slot: resolvedSlot,
+        delivery_slot: resolvedSlot,
+        notes: finalNotes || rawOrder.notes,
         items: orderItems,
       });
 
       set((state) => ({
-        orders:              [order, ...state.orders],
+        orders:              [order, ...state.orders.filter(o => String(o.order_id ?? o.id) !== String(order.order_id ?? order.id))],
         current_order:       order,
         place_order_loading: false,
         place_order_error:   null,
@@ -216,12 +328,43 @@ export const createOrdersSlice = (set, get) => ({
   },
 
   // POST /api/v1/customer/orders/:id/pay
+  //
+  // Strategy:
+  //   1. Fetch order details — reuse payment_session_id if server stored one.
+  //   2. If not found, call /pay to let the backend create a Cashfree order.
+  //   3. If Cashfree rejects with "already present", the session was created
+  //      previously but not persisted. Surface a typed error so the UI can
+  //      call verifyPayment and tell the user what actually happened.
   retryPayment: async (orderId) => {
+    // Step 1 — check if order details already carry a live session
+    try {
+      const detailJson = await apiFetch(`api/v1/customer/orders/${orderId}`);
+      const orderData  = detailJson.data?.order ?? detailJson.data ?? {};
+      const sid = orderData.payment_session_id ?? orderData.cashfree_session_id ?? null;
+      const cid = orderData.cashfree_order_id  ?? orderData.cf_order_id         ?? null;
+      if (sid) return { payment_session_id: sid, cashfree_order_id: cid };
+    } catch { /* order-detail fetch failed — proceed to /pay */ }
+
+    // Step 2 — ask backend to create / return a payment session
     try {
       const json = await apiFetch(`api/v1/customer/orders/${orderId}/pay`, { method: 'POST' });
       return json.data;
     } catch (err) {
-      console.error('retryPayment:', err);
+      // Step 3 — Cashfree says a session already exists for this order ID.
+      // Attach a machine-readable flag so handleRetryPayment can run
+      // verifyPayment instead of showing a raw error.
+      const isDuplicate =
+        err.message?.toLowerCase().includes('already present') ||
+        err.message?.toLowerCase().includes('same id');
+
+      if (isDuplicate) {
+        const e = new Error(
+          'A payment session already exists for this order. Checking payment status…'
+        );
+        e.code = 'CASHFREE_DUPLICATE';
+        throw e;
+      }
+
       throw err;
     }
   },

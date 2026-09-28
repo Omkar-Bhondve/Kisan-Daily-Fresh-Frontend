@@ -1,31 +1,45 @@
-﻿import React, { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import useStore from "../../../store/useStore";
 import {
-  FaSpinner,
+  RETURN_STATUS_CONFIG,
+  RETURN_REASON_CODES,
+  RETURN_TYPE_OPTIONS,
+} from "../../../store/slices/returnsSlice";
+import {
   FaUndo,
   FaClock,
   FaCheckCircle,
   FaSyncAlt,
   FaTimesCircle,
   FaBoxOpen,
-  FaReceipt,
+  FaChevronRight,
 } from "react-icons/fa";
 
+// Filter tabs match the server-side status values
 const FILTER_TABS = [
-  { id: "ALL",              label: "All Returns" },
-  { id: "Under Review",     label: "Under Review" },
-  { id: "Refund Pending",   label: "Refund Pending" },
-  { id: "Refund Processed", label: "Refund Processed" },
+  { id: "ALL",        label: "All Returns" },
+  { id: "NEW",        label: "Under Review" },
+  { id: "APPROVED",   label: "Approved" },
+  { id: "PROCESSING", label: "Processing" },
+  { id: "REFUNDED",   label: "Refunded" },
+  { id: "REJECTED",   label: "Rejected" },
 ];
 
-const STATUS_CONFIG = {
-  "Under Review":     { label: "Under Review",     bg: "bg-amber-50",   text: "text-amber-700",   border: "border-amber-200",   Icon: FaClock },
-  "Refund Pending":   { label: "Refund Pending",   bg: "bg-blue-50",    text: "text-blue-700",    border: "border-blue-200",    Icon: FaSyncAlt },
-  "Refund Processed": { label: "Refund Processed", bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200", Icon: FaCheckCircle },
-  "Approved":         { label: "Approved",         bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200", Icon: FaCheckCircle },
-  "Rejected":         { label: "Rejected",         bg: "bg-red-50",     text: "text-red-700",     border: "border-red-200",     Icon: FaTimesCircle },
+const STATUS_ICON = {
+  NEW:        FaClock,
+  PENDING:    FaClock,
+  APPROVED:   FaCheckCircle,
+  PROCESSING: FaSyncAlt,
+  REFUNDED:   FaCheckCircle,
+  COMPLETED:  FaCheckCircle,
+  REJECTED:   FaTimesCircle,
+  CANCELLED:  FaTimesCircle,
 };
+
+const RETURN_TYPE_LABEL = Object.fromEntries(
+  RETURN_TYPE_OPTIONS.map((o) => [o.value, o.label])
+);
 
 const formatDate = (iso) => {
   if (!iso) return "—";
@@ -67,92 +81,120 @@ const ReturnItemThumb = ({ src, name }) => {
 /* ── Return Card ── */
 const ReturnCard = ({ item }) => {
   const navigate = useNavigate();
-  const statusCfg = STATUS_CONFIG[item.status] ?? {
-    label: item.status || "Under Review",
-    bg: "bg-gray-50",
-    text: "text-gray-700",
-    border: "border-gray-200",
-    Icon: FaClock,
+  const statusKey = (item.status ?? "NEW").toUpperCase();
+  const statusCfg = RETURN_STATUS_CONFIG[statusKey] ?? {
+    // Fall back to server's ui_status string if the key is unknown
+    label: item.ui_status || item.status || "Under Review",
+    bg: "bg-amber-50",
+    text: "text-amber-700",
+    border: "border-amber-200",
+    dot: "bg-amber-400",
   };
-  const StatusIcon = statusCfg.Icon;
-
-  const items = item.items && item.items.length > 0 ? item.items : [item];
+  // Use the server's human label when available, else the config label
+  const statusLabel = item.ui_status ?? statusCfg.label;
+  const StatusIcon  = STATUS_ICON[statusKey] ?? FaClock;
+  const displayRef  = item.return_ref ?? `#${item.return_id}`;
 
   return (
-    <div className="group overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xs hover:border-gray-200 hover:shadow-md transition-all duration-200">
+    <div className="group overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm hover:border-gray-200 hover:shadow-md transition-all duration-200">
+      {/* Accent bar */}
+      <div className={`h-0.5 w-full ${statusCfg.bg}`} />
+
       {/* Header */}
-      <div className="flex flex-col gap-2 border-b border-gray-100 bg-gray-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Return ID</span>
-            <span className="font-mono text-xs font-bold text-gray-800">#{item.return_id}</span>
+      <div className="flex flex-col gap-2 border-b border-gray-100 bg-gray-50/50 p-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Return Ref</span>
+            <span className="font-mono text-xs font-bold text-gray-800">{displayRef}</span>
+            {item.return_type && (
+              <span className="rounded-md bg-gray-100 px-1.5 py-0.5 text-[10px] font-bold text-gray-500">
+                {RETURN_TYPE_LABEL[item.return_type] ?? item.return_type}
+              </span>
+            )}
           </div>
           <p className="mt-0.5 text-xs text-gray-500">
-            For Order <span className="font-mono font-semibold text-gray-700">{item.order_number}</span> · {formatDate(item.created_at)}
+            For Order{" "}
+            <span className="font-mono font-semibold text-gray-700">{item.order_number || item.order_id}</span>
+            {item.created_at && <> &middot; {formatDate(item.created_at)}</>}
           </p>
         </div>
 
         {/* Status Chip */}
         <span
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${statusCfg.bg} ${statusCfg.text} ${statusCfg.border}`}
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${statusCfg.bg} ${statusCfg.text} ${statusCfg.border}`}
         >
+          <span className={`h-1.5 w-1.5 rounded-full ${statusCfg.dot}`} />
           <StatusIcon className="h-3 w-3" />
-          {statusCfg.label}
+          {statusLabel}
         </span>
       </div>
 
       <div className="p-4">
-        {/* Return Reason */}
-        {item.reason && (
-          <div className="mb-3 rounded-xl bg-amber-50/60 border border-amber-100 px-3 py-2 text-xs text-amber-900">
-            <span className="font-bold">Reason: </span>
-            <span>{item.reason}</span>
+
+        {/* Reason chips — reasons is [{code, label}] from the real API */}
+        {item.reasons?.length > 0 && (
+          <div className="mb-3 flex flex-wrap gap-1.5">
+            {item.reasons.map((r) => (
+              <span
+                key={r.code}
+                className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800"
+              >
+                {RETURN_REASON_CODES[r.code] ?? r.label ?? r.code}
+              </span>
+            ))}
           </div>
         )}
 
-        {/* Items List */}
-        <div className="space-y-3">
-          {items.map((it, idx) => {
-            const qty = parseInt(it.quantity ?? 1, 10);
-            const price = parseFloat(it.unit_price ?? it.price ?? 0);
-            return (
-              <div key={idx} className="flex items-center gap-3">
-                <ReturnItemThumb src={it.product_image ?? item.product_image} name={it.product_name ?? item.product_name} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-bold text-gray-900">{it.product_name ?? item.product_name}</p>
-                  <p className="text-[11px] text-gray-400">
-                    {it.variant_name || item.variant_name ? `${it.variant_name || item.variant_name} · ` : ""}
-                    Qty: {qty}
-                    {price > 0 ? ` · ${formatRs(price)} each` : ""}
-                  </p>
-                </div>
-                {price > 0 && (
-                  <p className="text-xs font-bold text-gray-800">{formatRs(price * qty)}</p>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Footer info grid */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-gray-100 pt-3 text-xs">
-          <div>
-            <span className="text-gray-400">Refund Amount: </span>
-            <span className="text-sm font-extrabold text-emerald-700">{formatRs(item.refund_amount)}</span>
+        {/* Items to be returned — API gives a summary string */}
+        {item.items_to_be_returned && (
+          <div className="mb-3 flex items-center gap-2 rounded-xl bg-gray-50 border border-gray-100 px-3 py-2">
+            <FaBoxOpen className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+            <p className="text-xs font-semibold text-gray-700">{item.items_to_be_returned}</p>
           </div>
+        )}
 
-          {item.refunded_at && (
+        {/* Notes */}
+        {item.notes && (
+          <p className="mb-3 rounded-xl bg-gray-50 border border-gray-100 px-3 py-2 text-[11px] italic text-gray-500">
+            &quot;{item.notes}&quot;
+          </p>
+        )}
+
+        {/* Images */}
+        {item.images?.length > 0 && (
+          <div className="mb-3 flex flex-wrap gap-2">
+            {item.images.map((img, idx) => (
+              <img
+                key={idx}
+                src={img.url}
+                alt={`return-img-${idx}`}
+                className="h-14 w-14 rounded-xl object-cover border border-gray-200"
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Footer */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-gray-100 pt-3 text-xs">
+          {item.refund_amount > 0 && (
+            <div>
+              <span className="text-gray-400">Refund Amount: </span>
+              <span className="text-sm font-extrabold text-emerald-700">{formatRs(item.refund_amount)}</span>
+            </div>
+          )}
+
+          {item.updated_at && ["REFUNDED", "COMPLETED"].includes(statusKey) && (
             <span className="text-[11px] text-emerald-600 font-medium">
-              Refunded on {formatDate(item.refunded_at)}
+              Processed on {formatDate(item.updated_at)}
             </span>
           )}
 
           {item.order_id && (
             <button
               onClick={() => navigate(`/account/track?orderId=${item.order_id}`)}
-              className="ml-auto inline-flex items-center gap-1 text-xs font-bold text-primary-600 hover:text-primary-700"
+              className="ml-auto inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:text-emerald-800"
             >
-              View Order Details →
+              View Order <FaChevronRight className="h-2.5 w-2.5" />
             </button>
           )}
         </div>
@@ -261,7 +303,7 @@ const ReturnsSection = () => {
       {!returns_loading && !returns_error && returns.length > 0 && (
         <div className="space-y-4">
           {returns.map((item) => (
-            <ReturnCard key={item.return_id ?? item.id} item={item} />
+            <ReturnCard key={item.return_ref ?? item.return_id ?? item.id} item={item} />
           ))}
         </div>
       )}

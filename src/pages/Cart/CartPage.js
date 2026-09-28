@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import useStore from "../../store/useStore";
 import Loader from "../../components/Loader";
@@ -65,63 +65,57 @@ const CartPage = () => {
     }
   };
 
-  // Compute active delivery option object based on selected option and cart_meta
-  const activeDeliveryOptionObj = useMemo(() => {
-    const opts = cart_meta?.delivery_options || [];
-    if (!opts.length) return null;
-    return (
-      opts.find(
-        (o) => String(o.type).toLowerCase() === String(deliveryOption).toLowerCase()
-      ) || opts[0]
-    );
-  }, [cart_meta?.delivery_options, deliveryOption]);
+  // Use API values directly — no local recalculation
+  // cart_meta.delivery_fee and cart_meta.total_amount come straight from the API response
+  const activeDeliveryFee = parseFloat(cart_meta?.delivery_fee ?? 0);
+  const activeTotalAmount = parseFloat(cart_meta?.total_amount ?? 0);
 
-  // Dynamic delivery fee based on selected option's fee (e.g. EXPRESS = 20, SCHEDULED = 0)
-  const activeDeliveryFee = useMemo(() => {
-    if (activeDeliveryOptionObj && activeDeliveryOptionObj.fee != null) {
-      return Number(activeDeliveryOptionObj.fee);
-    }
-    return parseFloat(cart_meta?.delivery_fee ?? 20);
-  }, [activeDeliveryOptionObj, cart_meta?.delivery_fee]);
+  const hasMountedRef = useRef(false);
+  // Track the last delivery type we explicitly sent to the API
+  // so we don't re-fetch when cart_meta syncs the confirmed type back
+  const lastFetchedDeliveryTypeRef = useRef(null);
 
-  // Dynamic grand total: subtotal + tax + selected delivery fee
-  const activeTotalAmount = useMemo(() => {
-    const subtotal = Number(cart_meta?.subtotal ?? 0);
-    const tax = Number(cart_meta?.tax_amount ?? 0);
-    return subtotal + tax + activeDeliveryFee;
-  }, [cart_meta?.subtotal, cart_meta?.tax_amount, activeDeliveryFee]);
-
-  // Keep deliveryOption aligned if API options load and current option is invalid
+  // Sync local deliveryOption state with what the API confirmed as selected_delivery_type
+  // but only if it differs — avoids triggering the deliveryOption effect below
   useEffect(() => {
-    const opts = cart_meta?.delivery_options || [];
-    if (!opts.length) return;
-    const exists = opts.some(
-      (o) => String(o.type).toLowerCase() === String(deliveryOption).toLowerCase()
-    );
-    if (!exists) {
-      const matchFee = opts.find((o) => Number(o.fee) === Number(cart_meta?.delivery_fee));
-      setDeliveryOption(
-        matchFee
-          ? String(matchFee.type).toLowerCase()
-          : String(opts[0].type).toLowerCase()
-      );
+    if (cart_meta?.selected_delivery_type) {
+      const confirmed = String(cart_meta.selected_delivery_type).toLowerCase();
+      if (confirmed !== deliveryOption) {
+        // Update the ref so the deliveryOption effect knows this isn't a user change
+        lastFetchedDeliveryTypeRef.current = confirmed;
+        setDeliveryOption(confirmed);
+      }
     }
-  }, [cart_meta?.delivery_options, cart_meta?.delivery_fee]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cart_meta?.selected_delivery_type]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (isAuthenticated) {
       if (is_guest_cart) {
         mergeGuestCartOnLogin();
       } else {
-        fetchCart();
+        fetchCart(null, deliveryOption);
       }
       if (typeof fetchUserAddresses === "function") {
         fetchUserAddresses();
       }
     } else {
-      fetchCart();
+      fetchCart(null, deliveryOption);
     }
+    lastFetchedDeliveryTypeRef.current = deliveryOption;
+    hasMountedRef.current = true;
   }, [isAuthenticated]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Re-fetch cart ONLY when user explicitly switches delivery type
+  // Skip: initial mount (handled above) and API sync-backs from cart_meta
+  useEffect(() => {
+    if (!hasMountedRef.current) return;
+    // If this change came from the API syncing back, skip re-fetch
+    if (lastFetchedDeliveryTypeRef.current === deliveryOption) return;
+    if (isAuthenticated && !is_guest_cart) {
+      lastFetchedDeliveryTypeRef.current = deliveryOption;
+      fetchCart(activePincode || null, deliveryOption);
+    }
+  }, [deliveryOption]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!user_addresses || user_addresses.length === 0) return;
@@ -141,19 +135,11 @@ const CartPage = () => {
   }, [user_addresses, selected_address_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const defaultAddress =
-    (user_addresses && user_addresses.length > 0
+    isAuthenticated && user_addresses && user_addresses.length > 0
       ? user_addresses.find((a) => String(a.address_id ?? a.id) === String(selectedAddressId)) ||
         user_addresses.find((a) => a.is_default) ||
         user_addresses[0]
-      : null) || {
-      name: user?.name || "Girish Kadu",
-      address_type: "Home",
-      address: "Flat No. 101, Sai Residency, Baner Road",
-      city: "Pune",
-      pincode: "411045",
-      state: "Maharashtra",
-      mobile: user?.mobile || "9876543210",
-    };
+      : null;
 
   const activePincode = defaultAddress?.pincode ? String(defaultAddress.pincode).trim() : "";
   const {
@@ -203,7 +189,8 @@ const CartPage = () => {
 
       if (stockData.is_pincode_serviceable === false) {
         toast.error(
-          `Delivery is not available for pincode ${activePincode}. Please change your delivery address.`
+          `Delivery is not available for pincode ${activePincode}. Please change your delivery address.`,
+          { id: "cart-pincode-not-serviceable" }
         );
         setCheckingStock(false);
         return;
@@ -228,15 +215,98 @@ const CartPage = () => {
             }
             return `${itemName} is out of stock`;
           });
-          toast.error(oosMessages.join(". ") || "Some items in your cart are currently out of stock.");
+
+          toast.custom(
+            (t) => (
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "8px",
+                  background: "#fff",
+                  border: "1.5px solid #fecaca",
+                  borderRadius: "14px",
+                  padding: "14px 16px",
+                  boxShadow: "0 8px 32px rgba(0,0,0,0.13)",
+                  maxWidth: "min(92vw, 400px)",
+                  opacity: t.visible ? 1 : 0,
+                  transform: t.visible ? "translateY(0) scale(1)" : "translateY(-8px) scale(0.97)",
+                  transition: "all 0.25s ease",
+                }}
+              >
+                {/* Header */}
+                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <span
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      width: "32px",
+                      height: "32px",
+                      borderRadius: "50%",
+                      background: "#fee2e2",
+                      color: "#dc2626",
+                      fontSize: "16px",
+                      flexShrink: 0,
+                    }}
+                  >
+                    ⚠️
+                  </span>
+                  <div>
+                    <p style={{ margin: 0, fontSize: "13px", fontWeight: "800", color: "#111" }}>
+                      Items Unavailable
+                    </p>
+                    <p style={{ margin: 0, fontSize: "11px", color: "#6b7280" }}>
+                      Please remove these items to proceed
+                    </p>
+                  </div>
+                </div>
+
+                {/* Item list */}
+                <ul
+                  style={{
+                    margin: "2px 0 0 0",
+                    padding: "0 0 0 4px",
+                    listStyle: "none",
+                    maxHeight: "140px",
+                    overflowY: oosMessages.length > 4 ? "auto" : "visible",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "5px",
+                  }}
+                >
+                  {oosMessages.map((msg, idx) => (
+                    <li
+                      key={idx}
+                      style={{
+                        display: "flex",
+                        alignItems: "flex-start",
+                        gap: "6px",
+                        fontSize: "12px",
+                        color: "#374151",
+                        lineHeight: "1.4",
+                      }}
+                    >
+                      <span style={{ color: "#dc2626", fontWeight: "700", flexShrink: 0 }}>•</span>
+                      <span>{msg}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ),
+            { id: "cart-oos-items", duration: 6000 }
+          );
         } else {
-          toast.error(stockRes?.message || "Some items in your cart cannot be delivered. Please update your cart.");
+          toast.error(
+            stockRes?.message || "Some items in your cart cannot be delivered. Please update your cart.",
+            { id: "cart-cannot-deliver" }
+          );
         }
         setCheckingStock(false);
         return;
       }
     } catch (err) {
-      toast.error(err.message || "Failed to verify stock availability. Please try again.");
+      toast.error(err.message || "Failed to verify stock availability. Please try again.", { id: "cart-stock-check-error" });
       setCheckingStock(false);
       return;
     } finally {
@@ -258,7 +328,7 @@ const CartPage = () => {
     const id = addr.address_id ?? addr.id;
     setSelectedAddressId(id);
     setStoreSelectedAddressId?.(id);
-    if (addr.pincode) fetchCart(addr.pincode);
+    if (addr.pincode) fetchCart(addr.pincode, deliveryOption);
   };
 
   const handleDeleteAddress = async (id) => {
@@ -308,10 +378,22 @@ const CartPage = () => {
     }
     const pid = item.product_id ?? item.id;
     try {
-      const added = await addToWishlist(pid);
-      if (added !== false) {
+      const alreadyInWishlist = useStore.getState().isInWishlist(pid);
+      if (alreadyInWishlist) {
+        // Already saved — just remove from cart, no duplicate API call
         await removeFromCart(item);
-        toast.success("Moved to wishlist", { icon: <FaHeart className="text-rose-500" /> });
+        toast.success("Removed from cart (already in wishlist)", {
+          icon: <FaHeart className="text-rose-500" />,
+        });
+      } else {
+        // Not in wishlist yet — add it, then remove from cart
+        const added = await addToWishlist(pid);
+        if (added !== false) {
+          await removeFromCart(item);
+          toast.success("Moved to wishlist", {
+            icon: <FaHeart className="text-rose-500" />,
+          });
+        }
       }
     } catch {
       toast.error("Failed to move item to wishlist");
@@ -441,6 +523,7 @@ const CartPage = () => {
           cartCount={cart_meta?.total_items ?? cart_count}
           onCheckout={handleCheckout}
           loading={checkingStock}
+          isAuthenticated={isAuthenticated}
         />
 
       </div>

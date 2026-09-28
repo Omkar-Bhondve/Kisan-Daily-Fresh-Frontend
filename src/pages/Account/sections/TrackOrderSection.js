@@ -348,6 +348,52 @@ const TrackOrderSection = () => {
                       </div>
                     );
                   })()}
+
+                  {/* Delivery Method / Scheduled Delivery Slot */}
+                  {(() => {
+                    const slot =
+                      selectedOrder.delivery_slot_name ||
+                      selectedOrder.slot_name ||
+                      selectedOrder.time_slot ||
+                      selectedOrder.delivery_slot ||
+                      selectedOrder.delivery_time_slot ||
+                      selectedOrder.delivery_time ||
+                      selectedOrder.slot ||
+                      (selectedOrder.notes && selectedOrder.notes.includes("Time slot:")
+                        ? selectedOrder.notes.match(/Time slot:\s*([^|]+)/i)?.[1]?.trim()
+                        : "");
+                    const isSched =
+                      String(selectedOrder.delivery_type || selectedOrder.delivery_option || "").toUpperCase() === "SCHEDULED" ||
+                      Boolean(slot);
+                    const delType = String(selectedOrder.delivery_type || selectedOrder.delivery_option || (isSched ? "SCHEDULED" : "STANDARD")).toUpperCase();
+
+                    return (
+                      <div className="mt-3 rounded-xl border border-gray-100 bg-gray-50/80 p-3 text-sm">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold uppercase tracking-wider text-gray-400">
+                            Delivery Option
+                          </span>
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-extrabold ${
+                            isSched
+                              ? "bg-purple-100 text-purple-800 border border-purple-200"
+                              : delType === "EXPRESS"
+                              ? "bg-amber-100 text-amber-800 border border-amber-200"
+                              : "bg-emerald-100 text-emerald-800 border border-emerald-200"
+                          }`}>
+                            {isSched ? "🗓️ Scheduled Delivery" : delType === "EXPRESS" ? "⚡ Express Delivery" : "🚚 Standard Delivery"}
+                          </span>
+                        </div>
+                        {slot && (
+                          <div className="mt-2 flex items-center gap-1.5 text-xs">
+                            <span className="font-bold text-purple-900">Delivery Slot:</span>
+                            <span className="rounded bg-purple-50 px-2 py-0.5 font-extrabold text-purple-700 border border-purple-200">
+                              {slot}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* ── Delivery Progress ── */}

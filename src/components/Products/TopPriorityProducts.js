@@ -19,7 +19,7 @@ const TopPriorityProducts = () => {
     const fetch_ = async () => {
       setLoading(true);
       try {
-        const res = await fetch(buildApiUrl('/api/v1/customer/products/top-priority?limit=12'), {
+        const res = await fetch(buildApiUrl('/api/v1/customer/products/top-priority?limit=10'), {
           headers: { 'Content-Type': 'application/json' },
         });
         const json = await res.json();
@@ -78,7 +78,7 @@ const TopPriorityProducts = () => {
               modules={[Autoplay, Navigation]}
               spaceBetween={12}
               slidesPerView={2}
-              autoplay={{ delay: 2500, disableOnInteraction: false }}
+              autoplay={{ delay: 2500, disableOnInteraction: false, pauseOnMouseEnter: true }}
               navigation
               loop
               className="!overflow-hidden !pb-1"
@@ -87,7 +87,7 @@ const TopPriorityProducts = () => {
                 640:  { slidesPerView: 3, spaceBetween: 14 },
                 768:  { slidesPerView: 4, spaceBetween: 14 },
                 1024: { slidesPerView: 5, spaceBetween: 16 },
-                1280: { slidesPerView: 6, spaceBetween: 16 },
+                1280: { slidesPerView: 5, spaceBetween: 16 },
               }}
             >
               {products.map((product) => (

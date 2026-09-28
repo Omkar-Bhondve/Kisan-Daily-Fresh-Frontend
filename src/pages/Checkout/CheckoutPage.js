@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import useStore from "../../store/useStore";
 import {
@@ -30,7 +30,6 @@ const CheckoutPage = () => {
   const deliveryOption = locationState.deliveryOption || "express";
   const selectedTimeSlot = locationState.selectedTimeSlot || "";
   const selectedTimeSlotId = locationState.selectedTimeSlotId || null;
-  const selectedDeliveryFeeFromState = locationState.selectedDeliveryFee;
   const [notes, setNotes] = useState(locationState.notes || "");
 
   const {
@@ -68,41 +67,20 @@ const CheckoutPage = () => {
     locationState.selectedAddressId || selected_address_id || null
   );
 
-  // Dynamic delivery option lookup from cart_meta.delivery_options
-  const activeDeliveryOptionObj = useMemo(() => {
-    const opts = cart_meta?.delivery_options || [];
-    if (!opts.length) return null;
-    return (
-      opts.find(
-        (o) => String(o.type).toLowerCase() === String(deliveryOption).toLowerCase()
-      ) || opts[0]
-    );
-  }, [cart_meta?.delivery_options, deliveryOption]);
+  // Use API response values directly — no local recalculation
+  // The cart is fetched with delivery_type param so API returns the correct fee and total
+  const activeDeliveryFee = parseFloat(cart_meta?.delivery_fee ?? 0);
+  const activeTotalAmount = parseFloat(cart_meta?.total_amount ?? 0);
 
-  // Dynamic active delivery fee
-  const activeDeliveryFee = useMemo(() => {
-    if (selectedDeliveryFeeFromState != null) {
-      return Number(selectedDeliveryFeeFromState);
-    }
-    if (activeDeliveryOptionObj && activeDeliveryOptionObj.fee != null) {
-      return Number(activeDeliveryOptionObj.fee);
-    }
-    return parseFloat(cart_meta?.delivery_fee ?? 0);
-  }, [selectedDeliveryFeeFromState, activeDeliveryOptionObj, cart_meta?.delivery_fee]);
-
-  // Dynamic active total amount
-  const activeTotalAmount = useMemo(() => {
-    const subtotal = Number(cart_meta?.subtotal ?? 0);
-    const tax = Number(cart_meta?.tax_amount ?? 0);
-    return subtotal + tax + activeDeliveryFee;
-  }, [cart_meta?.subtotal, cart_meta?.tax_amount, activeDeliveryFee]);
   const [paymentMethod, setPaymentMethod] = useState("UPI");
   const [confirmedOrder, setConfirmedOrder] = useState(null);
   const [orderError, setOrderError] = useState(null);
+  const isSubmitting = useRef(false); // guard against double-submit
 
   useEffect(() => {
     if (!isAuthenticated) return;
-    fetchCart();
+    // Pass deliveryOption so the API returns the correct fee and total for this delivery type
+    fetchCart(null, deliveryOption);
     fetchUserAddresses();
   }, [isAuthenticated]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -128,15 +106,8 @@ const CheckoutPage = () => {
       (a) => String(a.address_id ?? a.id) === String(selectedAddressId)
     ) ||
     user_addresses?.find((a) => a.is_default) ||
-    user_addresses?.[0] || {
-      name: user?.name || "Girish Kadu",
-      address_type: "Home",
-      address: "Flat No. 101, Sai Residency, Baner Road",
-      city: "Pune",
-      pincode: "411045",
-      state: "Maharashtra",
-      mobile: user?.mobile || "9876543210",
-    };
+    user_addresses?.[0] ||
+    null;
 
   const checkoutPincode = selectedAddress?.pincode ? String(selectedAddress.pincode).trim() : "";
   const {
@@ -149,7 +120,7 @@ const CheckoutPage = () => {
     const id = addr.address_id ?? addr.id;
     setSelectedAddressId(id);
     setStoreSelectedAddressId?.(id);
-    if (addr.pincode) fetchCart(addr.pincode);
+    if (addr.pincode) fetchCart(addr.pincode, deliveryOption);
   };
 
   const handleDeleteAddress = async (id) => {
@@ -240,6 +211,88 @@ const CheckoutPage = () => {
   };
 
   const completeSuccessfulOrder = async (order) => {
+    // Enrich order items with activeItems data if items are missing images or details
+    const existingItems = order?.items || order?.order_items || [];
+    let enrichedItems = existingItems;
+
+    if (existingItems.length > 0) {
+      enrichedItems = existingItems.map((oi) => {
+        const matched = activeItems.find(
+          (ai) => String(ai.product_id ?? ai.id) === String(oi.product_id ?? oi.id)
+        );
+        return {
+          ...oi,
+          product_image: oi.product_image || oi.image || oi.image1 || matched?.image || matched?.product_image || matched?.image1,
+          image: oi.image || oi.product_image || oi.image1 || matched?.image || matched?.product_image || matched?.image1,
+          product_name: oi.product_name || oi.name || matched?.name,
+          variant_name: oi.variant_name || oi.variant || matched?.variant,
+          original_price: oi.original_price || matched?.originalPrice,
+        };
+      });
+    } else if (activeItems.length > 0) {
+      enrichedItems = activeItems.map((ai) => ({
+        product_id: ai.product_id ?? ai.id,
+        product_name: ai.name ?? ai.product_name,
+        variant_name: ai.variant ?? ai.variant_name,
+        quantity: ai.quantity ?? 1,
+        unit_price: ai.price,
+        line_total: ai.item_total || (ai.price * (ai.quantity ?? 1)),
+        product_image: ai.image || ai.image1 || ai.product_image,
+        image: ai.image || ai.image1 || ai.product_image,
+        original_price: ai.originalPrice,
+      }));
+    }
+
+    const resolvedDeliveryType = String(
+      order?.delivery_type || deliveryOption || "STANDARD"
+    ).toUpperCase();
+
+    // Dynamically match delivery option from cart_meta.delivery_options from API
+    const apiDeliveryOpts = cart_meta?.delivery_options || [];
+    const matchedApiOpt = apiDeliveryOpts.find(
+      (o) => String(o.type).toUpperCase() === resolvedDeliveryType
+    );
+
+    let dynamicDeliveryFee = activeDeliveryFee;
+    if (matchedApiOpt && matchedApiOpt.fee != null) {
+      dynamicDeliveryFee = Number(matchedApiOpt.fee);
+    } else if (order?.delivery_fee != null && !isNaN(parseFloat(order.delivery_fee))) {
+      // Always use the actual delivery_fee from the order API response
+      dynamicDeliveryFee = parseFloat(order.delivery_fee);
+    }
+
+    const orderSubtotal = parseFloat(order?.subtotal ?? cart_meta?.subtotal ?? 0);
+    const orderTax = parseFloat(order?.tax_amount ?? cart_meta?.tax_amount ?? 0);
+    const orderDiscount = parseFloat(order?.discount_amount ?? 0);
+    const calculatedTotal = orderSubtotal + orderTax + dynamicDeliveryFee - orderDiscount;
+    const finalTotal = calculatedTotal > 0 ? calculatedTotal : (order?.total_amount ?? activeTotalAmount);
+
+    const resolvedSlotName = order?.delivery_slot_name || order?.slot_name || order?.time_slot || selectedTimeSlot || null;
+    const enrichedOrder = {
+      ...order,
+      delivery_type: resolvedDeliveryType,
+      delivery_fee: dynamicDeliveryFee,
+      total_amount: finalTotal,
+      total: finalTotal,
+      delivery_slot_name: resolvedSlotName,
+      slot_name: resolvedSlotName,
+      time_slot: resolvedSlotName,
+      delivery_slot: resolvedSlotName,
+      delivery_slot_id: order?.delivery_slot_id || selectedTimeSlotId || null,
+      items: enrichedItems,
+      order_items: enrichedItems,
+    };
+
+    // Update store state so order history reflects immediately
+    useStore.setState((s) => ({
+      orders: s.orders.map((o) =>
+        String(o.order_id ?? o.id) === String(enrichedOrder.order_id ?? enrichedOrder.id)
+          ? { ...o, ...enrichedOrder }
+          : o
+      ),
+      current_order: enrichedOrder,
+    }));
+
     if (buyNowItem) {
       clearBuyNowItem();
       useStore.getState().fetchCart?.();
@@ -250,9 +303,9 @@ const CheckoutPage = () => {
     addNotification({
       type: "success",
       title: "Order placed successfully",
-      message: `Your order ${order.order_number || ""} has been placed and is being prepared.`,
+      message: `Your order ${order?.order_number || ""} has been placed and is being prepared.`,
       created_at: new Date().toISOString(),
-      order_id: order.order_id,
+      order_id: order?.order_id,
     });
 
     toast.custom(
@@ -268,7 +321,7 @@ const CheckoutPage = () => {
           <div className="min-w-0 flex-1">
             <p className="text-sm font-extrabold text-gray-900">Order placed successfully</p>
             <p className="mt-0.5 text-xs text-gray-500">
-              {order.order_number || "Your order"} is confirmed.
+              {order?.order_number || "Your order"} is confirmed.
             </p>
           </div>
         </div>
@@ -276,7 +329,8 @@ const CheckoutPage = () => {
       { duration: 4500 }
     );
 
-    setConfirmedOrder(order);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setConfirmedOrder(enrichedOrder);
   };
 
   const verifyCashfreeOrder = async (order) => {
@@ -323,23 +377,30 @@ const CheckoutPage = () => {
   };
 
   const handlePlaceOrder = async () => {
+    // Block re-entrant calls (rapid button clicks)
+    if (isSubmitting.current) return;
+    isSubmitting.current = true;
+
     setOrderError(null);
     const address_id = resolveAddressId();
 
     if (!address_id) {
-      toast.error("Please select a delivery address.");
+      toast.error("Please select a delivery address.", { id: "checkout-no-address" });
+      isSubmitting.current = false;
       return;
     }
 
     if (pincodeStatus === "checking") {
-      toast("Verifying delivery availability for your pincode, please wait…", { icon: "⏳" });
+      toast("Verifying delivery availability for your pincode, please wait…", { id: "checkout-pincode-checking", icon: "⏳" });
+      isSubmitting.current = false;
       return;
     }
 
     if (pincodeStatus === "not_serviceable" || pincodeStatus === "error") {
       const err = pincodeMessage || `Delivery is not available for pincode ${checkoutPincode}. Please select a different address.`;
       setOrderError(err);
-      toast.error(err);
+      toast.error(err, { id: "checkout-pincode-error" });
+      isSubmitting.current = false;
       return;
     }
 
@@ -360,6 +421,7 @@ const CheckoutPage = () => {
         address_id: Number(address_id),
         payment_method: paymentMethod,
         delivery_type: String(deliveryOption).toUpperCase(),
+        delivery_fee: activeDeliveryFee,
         delivery_slot_id: isScheduled && selectedTimeSlotId != null ? Number(selectedTimeSlotId) : null,
         delivery_slot_name: isScheduled && selectedTimeSlot ? selectedTimeSlot : null,
         notes: notes.trim(),
@@ -375,6 +437,12 @@ const CheckoutPage = () => {
         } catch (paymentErr) {
           if (!buyNowItem && cartSnapshot.length > 0) {
             await restoreCartFromSnapshot(cartSnapshot);
+            // Let user know their cart is restored and they can try again
+            toast("Payment not completed. Your cart is restored — you can try a different payment method.", {
+              id: "payment-cancelled-restore",
+              icon: "🛒",
+              duration: 5000,
+            });
           }
           throw paymentErr;
         }
@@ -385,6 +453,8 @@ const CheckoutPage = () => {
       const msg = err.message || "Failed to place order. Please try again.";
       setOrderError(msg);
       toast.error(msg, { id: "order-payment-failed" });
+    } finally {
+      isSubmitting.current = false;
     }
   };
 

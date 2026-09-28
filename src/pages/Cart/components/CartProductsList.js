@@ -84,6 +84,11 @@ const CartProductsList = ({
                         {discountPercent}% OFF
                       </span>
                     )}
+                    {item.gst > 0 && (
+                      <span className="text-xs text-gray-500">
+                        GST: {item.gst}%
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>

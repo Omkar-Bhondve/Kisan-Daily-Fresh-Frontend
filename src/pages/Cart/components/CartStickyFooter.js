@@ -7,6 +7,7 @@ const CartStickyFooter = ({
   cartCount = 0,
   onCheckout,
   loading = false,
+  isAuthenticated = true,
 }) => {
   return (
     <>
@@ -52,7 +53,7 @@ const CartStickyFooter = ({
               </>
             ) : (
               <>
-                <span>Proceed to Checkout</span>
+                <span>{isAuthenticated ? "Proceed to Checkout" : "Login to Proceed"}</span>
                 <FaChevronRight className="h-3.5 w-3.5" />
               </>
             )}

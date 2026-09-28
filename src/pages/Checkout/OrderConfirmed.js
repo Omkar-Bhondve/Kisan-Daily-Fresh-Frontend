@@ -8,18 +8,50 @@ import OrderConfirmedPriceBreakdown from "./components/OrderConfirmedPriceBreakd
 import OrderConfirmedInfoGrid from "./components/OrderConfirmedInfoGrid";
 import TrustBadgesFooter from "../../components/TrustBadgesFooter";
 import { downloadInvoice } from "../../utils/invoiceGenerator";
+import useStore from "../../store/useStore";
 
 const OrderConfirmed = ({ order }) => {
   const navigate = useNavigate();
-  const items = order?.items || order?.order_items || [];
+  const { cart_meta } = useStore();
+
+  // Dynamic delivery options lookup from API
+  const deliveryOptions = cart_meta?.delivery_options || [];
+  const rawDeliveryType = String(order?.delivery_type || "STANDARD").toUpperCase();
+
+  const matchedOpt = deliveryOptions.find(
+    (o) => String(o.type).toUpperCase() === rawDeliveryType
+  );
+
+  // Always start from the actual fee stored on the order (the ground truth).
+  // Only override if the live delivery_options API has an explicit fee for this type.
+  let dynamicFee = parseFloat(order?.delivery_fee ?? 0);
+  if (matchedOpt && matchedOpt.fee != null) {
+    dynamicFee = Number(matchedOpt.fee);
+  }
+
+  const subtotal = parseFloat(order?.subtotal ?? 0);
+  const tax = parseFloat(order?.tax_amount ?? 0);
+  const discount = parseFloat(order?.discount_amount ?? 0);
+  const calculatedTotal = subtotal + tax + dynamicFee - discount;
+  const grandTotal = calculatedTotal > 0 ? calculatedTotal : parseFloat(order?.total_amount ?? order?.total ?? 0);
+
+  const resolvedOrder = {
+    ...order,
+    delivery_type: rawDeliveryType,
+    delivery_fee: dynamicFee,
+    total_amount: grandTotal,
+    total: grandTotal,
+  };
+
+  const items = resolvedOrder?.items || resolvedOrder?.order_items || [];
 
   const handleDownloadInvoice = () => {
-    if (!order) {
+    if (!resolvedOrder) {
       toast.error("Order details not available for invoice");
       return;
     }
-    toast.success("Downloading invoice...");
-    downloadInvoice(order);
+    toast.success("Downloading invoice...", { duration: 4000 });
+    downloadInvoice(resolvedOrder);
   };
 
   const handleChatSupport = () => {
@@ -65,25 +97,26 @@ const OrderConfirmed = ({ order }) => {
         </div>
 
         {/* 1. Hero Confirmation Card */}
-        <OrderConfirmedHero order={order} />
+        <OrderConfirmedHero order={resolvedOrder} />
 
         {/* 2. Main 2-Column Summary Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <div className="lg:col-span-2">
             <OrderConfirmedItems
               items={items}
+              order={resolvedOrder}
               onViewDetails={handleViewOrderDetails}
             />
           </div>
 
           <div className="lg:col-span-1">
-            <OrderConfirmedPriceBreakdown order={order} />
+            <OrderConfirmedPriceBreakdown order={resolvedOrder} />
           </div>
         </div>
 
         {/* 3. 4-Card Info Grid */}
         <OrderConfirmedInfoGrid
-          order={order}
+          order={resolvedOrder}
           onDownloadInvoice={handleDownloadInvoice}
           onChatSupport={handleChatSupport}
         />

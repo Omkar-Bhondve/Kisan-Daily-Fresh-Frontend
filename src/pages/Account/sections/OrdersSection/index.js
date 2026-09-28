@@ -1,12 +1,7 @@
 import React, { useEffect, useState } from "react";
 import useStore from "../../../../store/useStore";
 import toast from "react-hot-toast";
-import { FaSyncAlt, FaTimesCircle, FaBoxOpen, FaFileInvoice, FaSpinner } from "react-icons/fa";
-import {
-  openCashfreeCheckout,
-  shouldVerifyCashfreePayment,
-} from "../../../../utils/cashfree";
-import { downloadInvoice, downloadAllInvoices } from "../../../../utils/invoiceGenerator";
+import { FaSyncAlt, FaTimesCircle, FaBoxOpen, FaChevronDown } from "react-icons/fa";
 import OrderCard from "./OrderCard";
 import CancelModal from "./CancelModal";
 import RequestReturnModal from "./RequestReturnModal";
@@ -16,69 +11,19 @@ const OrdersSection = () => {
     orders,
     orders_loading,
     orders_error,
+    orders_pagination,
     fetchOrders,
-    getOrderDetails,
+    fetchMoreOrders,
     cancelOrder,
-    retryPayment,
-    verifyPayment,
-    setPaymentSession,
   } = useStore();
 
   const [cancelTarget, setCancelTarget] = useState(null);
   const [cancelling, setCancelling]     = useState(false);
-  const [retryingId, setRetryingId]     = useState(null);
   const [returnModalItem, setReturnModalItem] = useState(null);
-  const [downloadingAll, setDownloadingAll]   = useState(false);
 
   useEffect(() => {
     fetchOrders();
   }, [fetchOrders]);
-
-  const handleDownloadSingleInvoice = async (order) => {
-    try {
-      toast.success("Downloading invoice...");
-      const orderId = order.order_id ?? order.id;
-      if ((!order.items || order.items.length === 0) && orderId) {
-        const fullDetails = await getOrderDetails(orderId);
-        if (fullDetails) {
-          downloadInvoice(fullDetails);
-          return;
-        }
-      }
-      downloadInvoice(order);
-    } catch (err) {
-      console.error(err);
-      downloadInvoice(order);
-    }
-  };
-
-  const handleDownloadAllInvoices = async () => {
-    if (!orders || orders.length === 0) {
-      toast.error("No orders found to download invoices");
-      return;
-    }
-    setDownloadingAll(true);
-    toast.success("Preparing all invoices...");
-    try {
-      const fullOrders = await Promise.all(
-        orders.map(async (ord) => {
-          const orderId = ord.order_id ?? ord.id;
-          if ((!ord.items || ord.items.length === 0) && orderId) {
-            const detail = await getOrderDetails(orderId);
-            return detail || ord;
-          }
-          return ord;
-        })
-      );
-      downloadAllInvoices(fullOrders);
-      toast.success("All invoices ready!");
-    } catch (err) {
-      console.error("Error preparing all invoices:", err);
-      downloadAllInvoices(orders);
-    } finally {
-      setDownloadingAll(false);
-    }
-  };
 
   const handleCancelConfirm = async (remarks) => {
     setCancelling(true);
@@ -93,37 +38,11 @@ const OrdersSection = () => {
     }
   };
 
-  const handleRetryPayment = async (orderId) => {
-    setRetryingId(orderId);
-    try {
-      const data = await retryPayment(orderId);
-      if (!data?.payment_session_id) throw new Error("No payment session returned");
+  const hasMore =
+    orders_pagination &&
+    orders_pagination.page < orders_pagination.total_pages;
 
-      setPaymentSession(data.payment_session_id, data.cashfree_order_id);
-
-      const result = await openCashfreeCheckout({
-        paymentSessionId: data.payment_session_id,
-        redirectTarget: "_modal",
-        returnUrl: `${window.location.origin}/payment/return?order_id=${orderId}`,
-      });
-
-      if (result?.error) throw new Error(result.error.message || "Payment was not completed.");
-      if (!shouldVerifyCashfreePayment(result)) throw new Error("Payment was not completed.");
-
-      const verified = await verifyPayment(orderId);
-      const ps = String(verified?.payment_status || "").toUpperCase();
-      if (ps === "PAID" || ps === "SUCCESS") {
-        toast.success("Payment completed!");
-        await fetchOrders();
-      } else {
-        toast.error("Payment is pending or failed");
-      }
-    } catch (err) {
-      toast.error(err.message || "Failed to initiate payment");
-    } finally {
-      setRetryingId(null);
-    }
-  };
+  const totalOrders = orders_pagination?.total_orders ?? orders.length;
 
   return (
     <div>
@@ -132,27 +51,12 @@ const OrdersSection = () => {
         <div>
           <h1 className="text-xl font-extrabold text-gray-900">My Orders</h1>
           <p className="mt-0.5 text-sm text-gray-500">
-            {orders.length > 0
-              ? `${orders.length} order${orders.length !== 1 ? "s" : ""} found`
+            {totalOrders > 0
+              ? `Showing ${orders.length} of ${totalOrders} order${totalOrders !== 1 ? "s" : ""}`
               : "View your current and past orders"}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {orders.length > 0 && (
-            <button
-              onClick={handleDownloadAllInvoices}
-              disabled={downloadingAll}
-              className="inline-flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm font-bold text-[#046a38] transition hover:bg-emerald-100 disabled:opacity-60 active:scale-95 shadow-sm"
-              title="Download all order invoices"
-            >
-              {downloadingAll ? (
-                <FaSpinner className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <FaFileInvoice className="h-3.5 w-3.5 text-[#046a38]" />
-              )}
-              <span>{downloadingAll ? "Preparing..." : "Download All Invoices"}</span>
-            </button>
-          )}
           <button
             onClick={() => fetchOrders()}
             disabled={orders_loading}
@@ -229,12 +133,30 @@ const OrdersSection = () => {
               key={order.order_id ?? order.id}
               order={order}
               onCancel={(id) => setCancelTarget(id)}
-              onRetryPayment={handleRetryPayment}
-              retrying={retryingId === (order.order_id ?? order.id)}
               onRequestReturnItem={(ord, item) => setReturnModalItem({ order: ord, item })}
-              onDownloadInvoice={handleDownloadSingleInvoice}
             />
           ))}
+        </div>
+      )}
+
+      {/* Load More */}
+      {hasMore && (
+        <div className="mt-6 flex flex-col items-center gap-2">
+          <button
+            onClick={() => fetchMoreOrders()}
+            disabled={orders_loading}
+            className="inline-flex items-center gap-2 rounded-2xl border border-gray-200 bg-white px-6 py-3 text-sm font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50 disabled:opacity-50 active:scale-95"
+          >
+            {orders_loading ? (
+              <FaSyncAlt className="h-4 w-4 animate-spin text-gray-400" />
+            ) : (
+              <FaChevronDown className="h-4 w-4 text-gray-400" />
+            )}
+            {orders_loading ? "Loading…" : "Load More Orders"}
+          </button>
+          <p className="text-xs text-gray-400">
+            {orders.length} of {totalOrders} orders shown
+          </p>
         </div>
       )}
 

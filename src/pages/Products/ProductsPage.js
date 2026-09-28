@@ -71,11 +71,32 @@ const ProductsPage = () => {
 
   const products = getFilteredProducts();
 
+  // Compute discount from the first (default) variant only — matching exactly
+  // what ProductCard shows by default when the card renders. This ensures
+  // "30%+ OFF" only shows products whose displayed badge is 30% or more.
+  const getDisplayedDiscount = (p) => {
+    const firstVariant = Array.isArray(p.variants) ? p.variants[0] : null;
+    const basePrice = Number.parseFloat(p.price ?? 0);
+    const baseOrig = Number.parseFloat(p.originalPrice ?? p.original_price ?? basePrice);
+
+    const selPrice = Number.parseFloat(
+      firstVariant?.discount_price ?? firstVariant?.price ?? basePrice
+    );
+    const selOrig = Number.parseFloat(
+      firstVariant?.original_price ?? firstVariant?.originalPrice ?? baseOrig
+    );
+
+    if (selOrig > selPrice && selOrig > 0) {
+      return Math.round(((selOrig - selPrice) / selOrig) * 100);
+    }
+    return 0;
+  };
+
   const filteredProducts = products.filter(
     p =>
       p.price >= priceRange[0] &&
       p.price <= priceRange[1] &&
-      (discountFilter === 0 || (p.discount || 0) >= discountFilter)
+      (discountFilter === 0 || getDisplayedDiscount(p) >= discountFilter)
   );
 
   const sortedProducts = [...filteredProducts].sort((a, b) => {
@@ -83,6 +104,11 @@ const ProductsPage = () => {
     if (sortBy === 'price-high') return b.price - a.price;
     if (sortBy === 'discount') return b.discount - a.discount;
     if (sortBy === 'name') return a.name.localeCompare(b.name);
+    // When a discount filter is active and no manual sort is chosen,
+    // auto-sort ascending by discount so results show 10%, 11%, 12%... in order.
+    if (sortBy === 'default' && discountFilter > 0) {
+      return getDisplayedDiscount(a) - getDisplayedDiscount(b);
+    }
     return 0;
   });
 

@@ -107,7 +107,11 @@ const ProductDetailPage = () => {
           isAuthenticated={isAuthenticated}
           openAuthModal={openAuthModal}
         />
-        <RelatedProductsSection productId={productId} />
+        <RelatedProductsSection
+          productId={productId}
+          categoryId={productDetail?.category_id}
+          categoryName={productDetail?.category_name}
+        />
       </div>
     </div>
   );

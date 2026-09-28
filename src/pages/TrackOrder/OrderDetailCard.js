@@ -43,12 +43,17 @@ const OrderDetailCard = ({ order, onCancel }) => {
   const statusColor = STATUS_COLORS[order.status] ?? 'bg-gray-100 text-gray-700';
   const canCancel   = !['DELIVERED', 'CANCELLED', 'SHIPPED', 'delivered', 'cancelled', 'shipped'].includes(order.status);
 
-  const formattedDate = order.created_at
-    ? new Date(order.created_at).toLocaleDateString('en-IN', {
+  const rawPlacedAt = order.placed_at ?? order.created_at ?? null;
+  const formattedDate = rawPlacedAt
+    ? new Date(rawPlacedAt).toLocaleDateString('en-IN', {
         day: 'numeric', month: 'long', year: 'numeric',
-        hour: '2-digit', minute: '2-digit',
       })
     : '—';
+  const formattedTime = rawPlacedAt
+    ? new Date(rawPlacedAt).toLocaleTimeString('en-IN', {
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true,
+      })
+    : null;
 
   // Resolve shipping address — API may return different shapes
   const addr = order.shipping_address ?? order.address ?? order.delivery_address ?? null;
@@ -79,6 +84,15 @@ const OrderDetailCard = ({ order, onCancel }) => {
             {order.order_number ?? `#${order.order_id ?? order.id}`}
           </p>
           <p className="mt-1 text-sm text-gray-500">Placed on {formattedDate}</p>
+          {formattedTime && (
+            <p className="mt-0.5 flex items-center gap-1 text-[12px] font-semibold text-primary-600">
+              <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <circle cx="12" cy="12" r="10" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6l4 2" />
+              </svg>
+              {formattedTime}
+            </p>
+          )}
         </div>
         <div className="flex flex-col items-end gap-2">
           <span className={`rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-wider ${statusColor}`}>

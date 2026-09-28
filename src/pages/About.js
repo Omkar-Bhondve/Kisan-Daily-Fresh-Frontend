@@ -31,7 +31,7 @@ const About = () => {
               <div className="w-14 h-14 rounded-full bg-emerald-600 flex items-center justify-center text-white text-xl mx-auto mb-3">
                 <FaTractor />
               </div>
-              <h3 className="font-bold text-gray-800 text-lg">100+ Farmers</h3>
+              <h3 className="font-bold text-gray-800 text-lg">1000+ Farmers</h3>
               <p className="text-gray-600 text-sm mt-1">Connected nationwide</p>
             </div>
             <div className="bg-gradient-to-br from-green-100 to-emerald-100 p-5 rounded-xl text-center shadow-sm">

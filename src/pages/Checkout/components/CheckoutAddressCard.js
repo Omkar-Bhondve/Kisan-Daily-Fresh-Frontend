@@ -55,7 +55,28 @@ const CheckoutAddressCard = ({
       </div>
 
       <div className="mt-3 pt-2 border-t border-gray-100">
-        {!isChangingAddress ? (
+        {!selectedAddress ? (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-2">
+            <div className="space-y-1 text-xs sm:text-sm text-gray-600">
+              <p className="font-semibold text-gray-800">
+                No delivery address selected
+              </p>
+              <p className="text-gray-500 text-xs">
+                Please add or select a delivery address to proceed with checkout.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setIsChangingAddress(true);
+                setShowNewAddressForm(true);
+              }}
+              className="shrink-0 self-start sm:self-center rounded-xl bg-[#046a38] px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm transition hover:bg-[#03522b] active:scale-95"
+            >
+              + Add Address
+            </button>
+          </div>
+        ) : !isChangingAddress ? (
           <div className="space-y-1.5 text-xs sm:text-sm text-gray-700">
             <div className="flex items-center gap-2 font-bold text-gray-900">
               <span>{selectedAddress?.address_type || "Home"}</span>

@@ -60,7 +60,7 @@ const CartDeliveryOptions = ({
       case "SCHEDULED":
         return {
           title: "Scheduled Delivery",
-          badge: "🗓️ Custom Slot",
+          badge: "",
           badgeClass: "bg-emerald-50 text-[#046a38] border-emerald-200",
           description: "Choose preferred slot",
           subtitle: "Convenient scheduled delivery",

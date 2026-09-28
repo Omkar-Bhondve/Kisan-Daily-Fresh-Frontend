@@ -83,6 +83,7 @@ const Header = () => {
     setSelectedCategory("all");
     if (setSelectedCategoryData) setSelectedCategoryData(null);
     if (setSearchQuery) setSearchQuery("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
     go("/");
   };
 

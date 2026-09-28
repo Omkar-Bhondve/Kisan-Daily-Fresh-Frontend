@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { FiX, FiArrowLeft } from 'react-icons/fi';
 import { FaBolt, FaCheckCircle, FaLock, FaMobileAlt } from 'react-icons/fa';
 import toast from 'react-hot-toast';
@@ -215,7 +216,7 @@ const AuthModal = () => {
           </div>
 
           {/* Content */}
-          <div className="px-6 pb-6 pt-5">
+          <div className="px-6 pb-6 pt-5 min-h-[360px] flex flex-col">
             
             {/* Title */}
             <div className="mb-4 text-center">
@@ -242,15 +243,23 @@ const AuthModal = () => {
                     type="text"
                     placeholder="Rahul Sharma"
                     value={name}
+                    maxLength={30}
                     onChange={(e) => {
-                      setName(e.target.value.replace(/[^a-zA-Z\s]/g, ''));
+                      setName(e.target.value.replace(/[^a-zA-Z\s]/g, '').slice(0, 30));
                       if (nameError) setNameError('');
                     }}
                     className={`w-full rounded-xl border-2 bg-gray-50 px-4 py-2.5 text-sm font-medium text-gray-900 outline-none transition-all placeholder:text-gray-400 focus:bg-white ${
                       nameError ? 'border-red-400 focus:border-red-400' : 'border-gray-200 focus:border-primary-500'
                     }`}
                   />
-                  {nameError && <p className="mt-1.5 text-xs font-semibold text-red-500">{nameError}</p>}
+                  <div className="mt-1 flex items-center justify-between">
+                    <div>{nameError && <p className="text-xs font-semibold text-red-500">{nameError}</p>}</div>
+                    <p className={`text-[10px] font-medium tabular-nums ${
+                      name.length >= 30 ? 'text-red-400' : 'text-gray-400'
+                    }`}>
+                      {name.length}/30
+                    </p>
+                  </div>
                 </div>
 
                 {/* Mobile */}
@@ -396,9 +405,9 @@ const AuthModal = () => {
 
             <p className="mt-4 text-center text-xs text-gray-400">
               By continuing, you agree to our{' '}
-              <span className="cursor-pointer text-primary-600 hover:underline">Terms</span>
+              <Link to="/policy/terms" onClick={closeAuthModal} className="text-primary-600 hover:underline">Terms</Link>
               {' '}and{' '}
-              <span className="cursor-pointer text-primary-600 hover:underline">Privacy Policy</span>
+              <Link to="/privacy-policy" onClick={closeAuthModal} className="text-primary-600 hover:underline">Privacy Policy</Link>
             </p>
           </div>
         </div>

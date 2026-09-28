@@ -98,7 +98,7 @@ const WishlistSection = () => {
     <div>
       <div className="mb-5 flex flex-col gap-3 border-b border-gray-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-lg font-semibold text-gray-900">My List</h1>
+          <h1 className="text-lg font-semibold text-gray-900">My Wishlist</h1>
           <p className="mt-1 text-sm text-gray-500">
             {wishlist.length} {wishlist.length === 1 ? "item" : "items"} saved.
           </p>

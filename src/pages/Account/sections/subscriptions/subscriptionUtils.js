@@ -79,3 +79,35 @@ export const labelFrom = (options, value) =>
 
 export const getAddressId = (address) =>
   address?.address_id ?? address?.id ?? address?.customer_address_id;
+
+export const formatVariantSize = (item = {}) => {
+  const vName = String(
+    item.variant_name ||
+    item.product_variant?.variant_name ||
+    item.variant?.variant_name ||
+    item.size ||
+    ""
+  ).trim();
+
+  const uName = String(
+    item.unit_name ||
+    item.product_variant?.unit_name ||
+    item.variant?.unit_name ||
+    item.quantity_unit ||
+    ""
+  ).trim();
+
+  if (!vName && !uName) return "";
+  if (!uName) return vName;
+  if (!vName) return uName;
+
+  if (vName.toLowerCase().includes(uName.toLowerCase())) {
+    return vName;
+  }
+  return `${vName} ${uName}`;
+};
+
+export const formatCleanQty = (qty) => {
+  const num = Number.parseFloat(qty);
+  return Number.isFinite(num) ? num : (qty || 1);
+};

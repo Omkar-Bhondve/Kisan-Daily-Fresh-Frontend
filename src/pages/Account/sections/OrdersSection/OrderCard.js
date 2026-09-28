@@ -2,19 +2,16 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
-  FaSpinner,
   FaMapMarkerAlt,
   FaPhoneAlt,
   FaTruck,
   FaBolt,
   FaCalendarAlt,
-  FaMotorcycle,
   FaTimesCircle,
   FaBoxOpen,
   FaChevronRight,
   FaFileInvoice,
 } from "react-icons/fa";
-import PaymentOutlinedIcon from "@mui/icons-material/PaymentOutlined";
 import { buildAssetUrl } from "../../../../utils/api";
 import { downloadInvoice } from "../../../../utils/invoiceGenerator";
 import {
@@ -53,8 +50,9 @@ const ProductThumb = ({ src, name }) => {
 
 /* ─── OrderCard ─────────────────────────────────────────────── */
 
-const OrderCard = ({ order, onCancel, onRetryPayment, retrying, onRequestReturnItem, onDownloadInvoice }) => {
+const OrderCard = ({ order, onCancel, onRequestReturnItem, onDownloadInvoice }) => {
   const navigate = useNavigate();
+  const [showAllItems, setShowAllItems] = useState(false);
 
   // Field mapping: new API shape (order_status, placed_at, ...) with
   // fallbacks to old shape (status, created_at, ...) so nothing breaks.
@@ -93,8 +91,40 @@ const OrderCard = ({ order, onCancel, onRetryPayment, retrying, onRequestReturnI
   const deliveryMobile  = order.delivery_mobile ?? "";
   const deliveryType    = (order.delivery_type ?? "STANDARD").toUpperCase();
 
+  // Extract scheduled delivery slot text dynamically
+  const slotText =
+    order.delivery_slot ||
+    order.delivery_slot_name ||
+    order.slot_name ||
+    order.time_slot ||
+    order.delivery_time_slot ||
+    order.delivery_time ||
+    order.slot ||
+    (order.notes && order.notes.includes("Time slot:")
+      ? order.notes.match(/Time slot:\s*([^|]+)/i)?.[1]?.trim()
+      : "") ||
+    "";
+
+  const isScheduled =
+    deliveryType === "SCHEDULED" ||
+    Boolean(slotText) ||
+    String(order.delivery_option || "").toUpperCase() === "SCHEDULED";
+
+  // Clean note for display without raw "Time slot: ..."
+  const userNotes =
+    order.clean_notes !== undefined
+      ? order.clean_notes
+      : (order.notes || "").replace(/Time slot:\s*[^|]+(\s*\|\s*)?/i, "").trim();
+
   const getDeliveryConfig = (type) => {
     const upper = String(type || "STANDARD").toUpperCase();
+    if (isScheduled) {
+      return {
+        label: "Scheduled",
+        icon: FaCalendarAlt,
+        textClass: "text-purple-600",
+      };
+    }
     switch (upper) {
       case "EXPRESS":
         return {
@@ -122,16 +152,13 @@ const OrderCard = ({ order, onCancel, onRetryPayment, retrying, onRequestReturnI
   const DeliveryIcon = deliveryConfig.icon;
 
   const items        = order.items ?? [];
-  const previewItems = items.slice(0, 3);
-  const extraCount   = items.length - previewItems.length;
+  const PREVIEW_LIMIT = 3;
+  const previewItems = showAllItems ? items : items.slice(0, PREVIEW_LIMIT);
+  const extraCount   = items.length - PREVIEW_LIMIT;
 
   const canCancel = !["CANCELLED", "DELIVERED"].includes(rawStatus);
-  const canRetry  =
-    paymentMethod !== "COD" &&
-    rawPayStatus === "UNPAID" &&
-    !["CANCELLED", "DELIVERED"].includes(rawStatus);
 
-  const canReturn = !["CANCELLED"].includes(rawStatus);
+  const canReturn = rawStatus === "DELIVERED";
 
   return (
     <div className="group relative overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition-all duration-300 hover:border-gray-200 hover:shadow-lg">
@@ -208,9 +235,23 @@ const OrderCard = ({ order, onCancel, onRetryPayment, retrying, onRequestReturnI
             })}
 
             {extraCount > 0 && (
-              <p className="pl-14 text-[11px] font-medium text-gray-400">
-                +{extraCount} more item{extraCount > 1 ? "s" : ""}
-              </p>
+              <button
+                type="button"
+                onClick={() => setShowAllItems((prev) => !prev)}
+                className="ml-14 mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#046a38] hover:underline focus:outline-none transition"
+              >
+                {showAllItems ? (
+                  <>
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M14.707 12.707a1 1 0 01-1.414 0L10 9.414l-3.293 3.293a1 1 0 01-1.414-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 010 1.414z" clipRule="evenodd" /></svg>
+                    Show less
+                  </>
+                ) : (
+                  <>
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" /></svg>
+                    +{extraCount} more item{extraCount > 1 ? "s" : ""}
+                  </>
+                )}
+              </button>
             )}
           </div>
         )}
@@ -251,11 +292,21 @@ const OrderCard = ({ order, onCancel, onRetryPayment, retrying, onRequestReturnI
           <div className="rounded-xl bg-gray-50 px-3 py-2.5">
             <p className="font-bold uppercase tracking-wider text-gray-400">Delivery</p>
             <p
-              className={`mt-0.5 flex items-center gap-1 font-semibold ${deliveryConfig.textClass}`}
+              className={`mt-0.5 flex items-center gap-1 font-semibold ${
+                isScheduled ? "text-purple-600" : deliveryConfig.textClass
+              }`}
             >
-              <DeliveryIcon className="h-3 w-3" />
+              {isScheduled ? <FaCalendarAlt className="h-3 w-3" /> : <DeliveryIcon className="h-3 w-3" />}
               {deliveryConfig.label}
             </p>
+            {slotText ? (
+              <p
+                className="mt-0.5 truncate text-[10px] font-bold text-purple-700"
+                title={slotText}
+              >
+                {slotText}
+              </p>
+            ) : null}
           </div>
         </div>
 
@@ -290,40 +341,46 @@ const OrderCard = ({ order, onCancel, onRetryPayment, retrying, onRequestReturnI
           </p>
         )}
 
-        {/* ── Delivery Slot snippet (for scheduled orders) ── */}
-        {(order.delivery_slot_name || order.slot_name) && (
-          <div className="mt-2.5 flex items-center gap-1.5 rounded-xl bg-purple-50/70 border border-purple-100 px-3 py-2 text-xs text-purple-900">
-            <FaCalendarAlt className="h-3.5 w-3.5 text-purple-600 shrink-0" />
-            <span className="font-bold text-purple-800">Delivery Slot:</span>
-            <span className="font-medium">{order.delivery_slot_name || order.slot_name}</span>
+        {/* ── Delivery Type & Time Slot banner ── */}
+        <div
+          className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs ${
+            isScheduled
+              ? "border border-purple-200 bg-purple-50/70 text-purple-900"
+              : deliveryType === "EXPRESS"
+              ? "border border-amber-200 bg-amber-50/70 text-amber-900"
+              : "border border-emerald-200 bg-emerald-50/70 text-emerald-900"
+          }`}
+        >
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div className="flex items-center gap-1.5 font-bold">
+              <DeliveryIcon className="h-3.5 w-3.5 shrink-0" />
+              <span className="text-gray-500 font-semibold">Type:</span>
+              <span className="font-extrabold">{deliveryConfig.label} Delivery</span>
+            </div>
+
+            {slotText && (
+              <div className="flex items-center gap-1.5">
+                <span className="text-purple-300">•</span>
+                <span className="text-purple-700 font-semibold">Time Slot:</span>
+                <span className="rounded-md bg-white px-2 py-0.5 font-extrabold text-purple-800 border border-purple-200 shadow-2xs">
+                  {slotText}
+                </span>
+              </div>
+            )}
           </div>
-        )}
+
+        </div>
 
         {/* ── Order Notes ── */}
-        {order.notes && (
+        {userNotes && (
           <div className="mt-3 flex items-start gap-2 rounded-xl bg-amber-50/70 border border-amber-100 px-3 py-2 text-xs text-amber-950">
             <span className="shrink-0 font-bold text-amber-800">📝 Notes:</span>
-            <span className="font-medium italic text-amber-900">"{order.notes}"</span>
+            <span className="font-medium italic text-amber-900">"{userNotes}"</span>
           </div>
         )}
 
         {/* ── Action buttons ── */}
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          {canRetry && (
-            <button
-              onClick={() => onRetryPayment(orderId)}
-              disabled={retrying}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-md shadow-blue-200 transition hover:bg-blue-700 disabled:opacity-60 active:scale-95"
-            >
-              {retrying ? (
-                <FaSpinner className="h-3 w-3 animate-spin" />
-              ) : (
-                <PaymentOutlinedIcon style={{ fontSize: 13 }} />
-              )}
-              Pay Now
-            </button>
-          )}
-
           {canCancel && (
             <button
               onClick={() => onCancel(orderId)}
@@ -334,22 +391,24 @@ const OrderCard = ({ order, onCancel, onRetryPayment, retrying, onRequestReturnI
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => {
-              if (onDownloadInvoice) {
-                onDownloadInvoice(order);
-              } else {
-                toast.success("Downloading invoice...");
-                downloadInvoice(order);
-              }
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 hover:border-emerald-300 active:scale-95"
-            title="Download Tax Invoice"
-          >
-            <FaFileInvoice className="h-3.5 w-3.5 text-emerald-700" />
-            Download Invoice
-          </button>
+          {rawStatus === "DELIVERED" && (
+            <button
+              type="button"
+              onClick={() => {
+                if (onDownloadInvoice) {
+                  onDownloadInvoice(order);
+                } else {
+                  toast.success("Downloading invoice...", { duration: 4000 });
+                  downloadInvoice(order);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 hover:border-emerald-300 active:scale-95"
+              title="Download Tax Invoice"
+            >
+              <FaFileInvoice className="h-3.5 w-3.5 text-emerald-700" />
+              Download Invoice
+            </button>
+          )}
 
           <button
             onClick={() => navigate(`/account/track?orderId=${orderId}`)}

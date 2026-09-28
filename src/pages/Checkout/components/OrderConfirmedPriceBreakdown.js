@@ -1,12 +1,28 @@
 import React from "react";
 import { FaReceipt, FaCheckCircle, FaClock } from "react-icons/fa";
+import useStore from "../../../store/useStore";
 
 const OrderConfirmedPriceBreakdown = ({ order }) => {
+  const { cart_meta } = useStore();
+  const deliveryOptions = cart_meta?.delivery_options || [];
+  const rawDeliveryType = String(order?.delivery_type || "STANDARD").toUpperCase();
+
+  const matchedOpt = deliveryOptions.find(
+    (o) => String(o.type).toUpperCase() === rawDeliveryType
+  );
+
+  // Always start from the actual fee stored on the order (the ground truth).
+  // Only override if the live delivery_options API has an explicit fee for this type.
+  let delivery = parseFloat(order?.delivery_fee ?? 0);
+  if (matchedOpt && matchedOpt.fee != null) {
+    delivery = Number(matchedOpt.fee);
+  }
+
   const subtotal = parseFloat(order?.subtotal ?? 0);
   const discount = parseFloat(order?.discount_amount ?? 0);
   const gst = parseFloat(order?.tax_amount ?? 0);
-  const delivery = parseFloat(order?.delivery_fee ?? 0);
-  const grandTotal = parseFloat(order?.total_amount ?? 0);
+  const calculatedTotal = subtotal + gst + delivery - discount;
+  const grandTotal = calculatedTotal > 0 ? calculatedTotal : parseFloat(order?.total_amount ?? 0);
   const isPaid = ["PAID", "SUCCESS"].includes(String(order?.payment_status || "").toUpperCase());
 
   return (
@@ -36,9 +52,28 @@ const OrderConfirmedPriceBreakdown = ({ order }) => {
             <span className="font-semibold text-gray-900">₹{gst.toFixed(2)}</span>
           </div>
 
-          <div className="flex justify-between">
-            <span>Delivery Fee</span>
-            <span className="font-semibold text-gray-900">
+          <div className="flex justify-between items-center">
+            <div className="flex items-center gap-1.5">
+              <span>Delivery Fee</span>
+              {rawDeliveryType === "SCHEDULED" ? (
+                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                  Scheduled
+                </span>
+              ) : rawDeliveryType === "EXPRESS" ? (
+                <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                  Express
+                </span>
+              ) : (
+                <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">
+                  Standard
+                </span>
+              )}
+            </div>
+            <span
+              className={`font-semibold ${
+                delivery === 0 ? "text-[#046a38] font-bold" : "text-gray-900"
+              }`}
+            >
               {delivery === 0 ? "FREE" : `₹${delivery.toFixed(2)}`}
             </span>
           </div>
