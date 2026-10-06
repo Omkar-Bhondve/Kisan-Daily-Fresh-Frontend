@@ -24,7 +24,7 @@ const CategoryCard = ({ category, isActive, colorConfig, onClick }) => {
     <button
       type="button"
       title={category.name}
-      onClick={() => onClick(category.category_id)}
+      onClick={() => onClick(category)}
       className={`group relative flex flex-col items-center justify-between rounded-3xl text-center transition-all duration-400 ease-out
         ${isActive
           ? `bg-gradient-to-br ${grad} text-white shadow-2xl ${activeShadow} scale-[1.04] -translate-y-1`

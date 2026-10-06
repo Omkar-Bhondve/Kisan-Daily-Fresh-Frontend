@@ -87,9 +87,19 @@ const TrackOrderSection = () => {
       await cancelOrder(orderId, remarks);
       toast.success("Order cancelled successfully");
       setShowCancelModal(false);
-      setSelectedOrder((prev) =>
-        prev ? { ...prev, status: "CANCELLED", order_status: "CANCELLED" } : prev
-      );
+      setSelectedOrder((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          status: 'CANCELLED',
+          order_status: 'CANCELLED',
+          total:        prev.total        ?? prev.total_amount ?? 0,
+          total_amount: prev.total_amount ?? prev.total        ?? 0,
+          subtotal:     prev.subtotal     ?? 0,
+          delivery_fee: prev.delivery_fee ?? 0,
+          tax_amount:   prev.tax_amount   ?? 0,
+        };
+      });
       if (orderId) fetchOrderTracking(orderId);
     } catch (err) {
       toast.error(err.message || "Failed to cancel order");
@@ -410,6 +420,19 @@ const TrackOrderSection = () => {
 
                   {!tracking_loading && (
                     <div className="space-y-4">
+
+                      {/* Order Placed Time — from tracking API */}
+                      {trackTimeline.order_placed_at && (
+                        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5">
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+                            <AccessTimeOutlinedIcon style={{ fontSize: 14 }} />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-600">Order Placed At</p>
+                            <p className="text-xs font-extrabold text-emerald-900">{fmtDateTime(trackTimeline.order_placed_at)}</p>
+                          </div>
+                        </div>
+                      )}
 
                       {/* Status text + progress bar */}
                       {(statusText || progressPct !== null) && (

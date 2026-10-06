@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { useNavigate, useSearchParams, useParams } from 'react-router-dom';
 import useStore from '../../store/useStore';
 
 const CategorySidebar = ({
@@ -9,29 +10,32 @@ const CategorySidebar = ({
   mobileMode = false,
   onClose,
 }) => {
+  const [searchParams] = useSearchParams();
+  const { categoryId } = useParams();
   const {
     categories,
     subcategories,
     selectedCategory,
     setSelectedCategory,
-    fetchSubcategories,
     setSelectedCategoryData
   } = useStore();
+  const navigate = useNavigate();
+
+  const rawParam = searchParams.get('category') || categoryId;
+  const activeCategorySlug = rawParam || selectedCategory || 'all';
 
   useEffect(() => {
-    if (selectedCategory && selectedCategory !== 'all') {
-      fetchSubcategories(selectedCategory);
-      const categoryData = categories.find((cat) => cat.category_id === parseInt(selectedCategory, 10));
-      setSelectedCategoryData(categoryData);
+    if (activeCategorySlug && activeCategorySlug !== 'all') {
+      const categoryData = categories.find((cat) => cat.slug === activeCategorySlug);
+      if (categoryData) setSelectedCategoryData(categoryData);
     }
-  }, [selectedCategory, categories, fetchSubcategories, setSelectedCategoryData]);
+  }, [activeCategorySlug, categories, setSelectedCategoryData]);
 
-  const handleSelectCategory = (id) => {
-    setSelectedCategory(id);
+  const handleSelectCategory = (slug) => {
+    setSelectedCategory(slug);
+    navigate(slug === 'all' ? '/products' : `/products?category=${slug}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    if (mobileMode && onClose) {
-      onClose();
-    }
+    if (mobileMode && onClose) onClose();
   };
 
   return (
@@ -53,7 +57,7 @@ const CategorySidebar = ({
           <button
             onClick={() => handleSelectCategory('all')}
             className={`${mobileMode ? 'shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm' : 'w-full rounded-lg px-4 py-3 text-left'} transition-all ${
-              selectedCategory === 'all'
+              activeCategorySlug === 'all'
                 ? 'bg-[#2E7B52] text-white font-semibold'
                 : 'bg-gray-50 text-gray-700 hover:bg-gray-100'
             }`}
@@ -64,9 +68,9 @@ const CategorySidebar = ({
           {categories.map((category) => (
             <button
               key={category.category_id}
-              onClick={() => handleSelectCategory(category.category_id.toString())}
+              onClick={() => handleSelectCategory(category.slug)}
               className={`${mobileMode ? 'flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm' : 'w-full rounded-lg px-4 py-3 text-left'} transition-all ${
-                selectedCategory === category.category_id.toString()
+                activeCategorySlug === category.slug
                   ? 'bg-[#2E7B52] text-white font-semibold'
                   : 'bg-gray-50 text-gray-700 hover:bg-gray-100'
               }`}

@@ -66,6 +66,31 @@ const FAQS = [
 
 const HelpSection = () => {
   const [expandedFAQ, setExpandedFAQ] = useState(null);
+  const [fields, setFields] = useState({ subject: '', message: '' });
+  const [touched, setTouched] = useState({ subject: false, message: false });
+  const [submitted, setSubmitted] = useState(false);
+
+  const errors = {
+    subject: !fields.subject.trim(),
+    message: !fields.message.trim(),
+  };
+
+  const handleChange = (e) =>
+    setFields((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+
+  const handleBlur = (e) =>
+    setTouched((prev) => ({ ...prev, [e.target.name]: true }));
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    setTouched({ subject: true, message: true });
+    setSubmitted(true);
+    if (errors.subject || errors.message) return;
+    toast.success('Message sent!');
+    setFields({ subject: '', message: '' });
+    setTouched({ subject: false, message: false });
+    setSubmitted(false);
+  };
 
   return (
     <div>
@@ -137,10 +162,8 @@ const HelpSection = () => {
 
       <form
         className="rounded-lg border border-gray-200 p-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          toast.success("Message sent");
-        }}
+        onSubmit={handleSubmit}
+        noValidate
       >
         <h2 className="mb-4 text-sm font-semibold text-gray-900">
           Send a Message
@@ -148,29 +171,49 @@ const HelpSection = () => {
         <div className="space-y-4">
           <div>
             <label className="mb-1.5 block text-sm font-medium text-gray-700">
-              Subject
+              Subject <span className="text-red-500">*</span>
             </label>
             <input
               type="text"
-              required
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+              name="subject"
+              value={fields.subject}
+              onChange={handleChange}
+              onBlur={handleBlur}
+              className={`w-full rounded-md border px-3 py-2 text-sm outline-none transition ${
+                (touched.subject || submitted) && errors.subject
+                  ? 'border-red-400 bg-red-50 focus:border-red-500 focus:ring-1 focus:ring-red-400'
+                  : 'border-gray-300 focus:border-primary-500 focus:ring-1 focus:ring-primary-500'
+              }`}
               placeholder="What can we help you with?"
             />
+            {(touched.subject || submitted) && errors.subject && (
+              <p className="mt-1 text-xs font-medium text-red-500">Subject is required.</p>
+            )}
           </div>
           <div>
             <label className="mb-1.5 block text-sm font-medium text-gray-700">
-              Message
+              Message <span className="text-red-500">*</span>
             </label>
             <textarea
               rows="5"
-              required
-              className="w-full resize-y rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+              name="message"
+              value={fields.message}
+              onChange={handleChange}
+              onBlur={handleBlur}
+              className={`w-full resize-y rounded-md border px-3 py-2 text-sm outline-none transition ${
+                (touched.message || submitted) && errors.message
+                  ? 'border-red-400 bg-red-50 focus:border-red-500 focus:ring-1 focus:ring-red-400'
+                  : 'border-gray-300 focus:border-primary-500 focus:ring-1 focus:ring-primary-500'
+              }`}
               placeholder="Tell us more details"
             />
+            {(touched.message || submitted) && errors.message && (
+              <p className="mt-1 text-xs font-medium text-red-500">Message is required.</p>
+            )}
           </div>
           <button
             type="submit"
-            className="rounded-md bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700"
+            className="rounded-md bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700 transition active:scale-95"
           >
             Send Message
           </button>

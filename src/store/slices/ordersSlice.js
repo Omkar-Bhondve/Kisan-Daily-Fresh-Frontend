@@ -1,4 +1,4 @@
-import { apiFetch, buildApiUrl } from '../../utils/apiFetch';
+import { apiFetch } from '../../utils/apiFetch';
 import { getCookie } from '../../utils/cookies';
 
 const normalizeOrder = (order = {}) => {
@@ -148,8 +148,6 @@ export const createOrdersSlice = (set, get) => ({
 
     set({ place_order_loading: true, place_order_error: null });
 
-    const CART_BASE = buildApiUrl('api/v1/customer/cart');
-
     // ── Buy Now: swap server cart → single item → place → restore on fail ──
     let snapshotItems = null;
     if (buyNowItem) {
@@ -286,10 +284,16 @@ export const createOrdersSlice = (set, get) => ({
         orders: state.orders.map((o) =>
           String(o.order_id ?? o.id) === String(orderId)
             ? {
-                ...o,
                 ...normalizedCancelled,
+                ...o,                           // original data wins for financial fields
                 status: 'CANCELLED',
                 order_status: 'CANCELLED',
+                // Preserve totals explicitly so they're never wiped by a minimal API response
+                total:        o.total        ?? o.total_amount    ?? normalizedCancelled.total        ?? 0,
+                total_amount: o.total_amount ?? o.total           ?? normalizedCancelled.total_amount ?? 0,
+                subtotal:     o.subtotal     ?? normalizedCancelled.subtotal     ?? 0,
+                delivery_fee: o.delivery_fee ?? normalizedCancelled.delivery_fee ?? 0,
+                tax_amount:   o.tax_amount   ?? normalizedCancelled.tax_amount   ?? 0,
               }
             : o
         ),
@@ -297,10 +301,15 @@ export const createOrdersSlice = (set, get) => ({
           state.current_order &&
           String(state.current_order.order_id ?? state.current_order.id) === String(orderId)
             ? {
-                ...state.current_order,
                 ...normalizedCancelled,
+                ...state.current_order,
                 status: 'CANCELLED',
                 order_status: 'CANCELLED',
+                total:        state.current_order.total        ?? state.current_order.total_amount    ?? normalizedCancelled.total        ?? 0,
+                total_amount: state.current_order.total_amount ?? state.current_order.total           ?? normalizedCancelled.total_amount ?? 0,
+                subtotal:     state.current_order.subtotal     ?? normalizedCancelled.subtotal     ?? 0,
+                delivery_fee: state.current_order.delivery_fee ?? normalizedCancelled.delivery_fee ?? 0,
+                tax_amount:   state.current_order.tax_amount   ?? normalizedCancelled.tax_amount   ?? 0,
               }
             : state.current_order,
         orders_loading: false,

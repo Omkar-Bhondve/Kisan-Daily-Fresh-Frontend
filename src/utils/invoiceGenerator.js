@@ -3,6 +3,8 @@
  * Matches the official Kisan Daily Fresh Sales Invoice format.
  */
 import { INVOICE_LOGO_BASE64 } from "./invoiceLogo.js";
+import { apiFetch } from "./apiFetch";
+import toast from "react-hot-toast";
 
 /**
  * Format number to 2 decimal places
@@ -55,7 +57,7 @@ export const amountToWordsIndian = (amount) => {
     if (n < 20) return ones[n];
     const ten = Math.floor(n / 10);
     const unit = n % 10;
-    return tens[ten] + (unit > 0 ? " " + ones[unit] : "");
+    return tens[ten] + (unit > 0 ? "-" + ones[unit] : "");
   }
 
   function convertThreeDigits(n) {
@@ -97,9 +99,9 @@ export const amountToWordsIndian = (amount) => {
   words += " Rupees";
 
   if (decimalPart > 0) {
-    words += " and " + convertTwoDigits(decimalPart) + " Paisa";
+    words += " and " + convertTwoDigits(decimalPart) + " Paise";
   } else {
-    words += " and Zero Paisa";
+    words += " and Zero Paise";
   }
   words += " Only";
 
@@ -343,7 +345,16 @@ export const buildSingleInvoiceHtml = (order) => {
   `;
 
   // ── Totals: prefer API-provided values, fall back to item-level computation ──
-  const deliveryCharge = parseFloat(order.delivery_fee ?? 0);
+  // Delivery charge may come under several field names depending on the API version
+  const deliveryCharge = parseFloat(
+    order.delivery_fee       ??
+    order.delivery_charge    ??
+    order.deliveryFee        ??
+    order.delivery_cost      ??
+    order.shipping_fee       ??
+    order.shipping_charge    ??
+    0
+  );
   const deliveryChargeLabel = deliveryType === "EXPRESS" ? "Express" : (deliveryType === "SCHEDULED" ? "Scheduled" : "Standard");
 
   // Use API subtotal if available, otherwise sum of taxable amounts from items
@@ -615,79 +626,473 @@ export const createInvoiceDocument = (contentHtml, title = "Tax Invoice - Kisan 
 };
 
 /**
- * Downloads a single order invoice or opens printable window
+ * Fetches dynamic order invoice data directly from API
+ * Endpoint: /api/v1/customer/orders/:order_id/invoice
  */
-export const downloadInvoice = (order) => {
-  if (!order) return;
-  const orderId = order.order_id ?? order.id ?? "order";
-  const orderNumber = order.order_number ?? `KDF-${orderId}`;
-  const title = `Invoice_${String(orderNumber).replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+export const fetchOrderInvoice = async (orderId) => {
+  if (!orderId) {
+    throw new Error("Order ID is required to fetch invoice.");
+  }
+  const cleanId = String(orderId).replace(/^#/, "");
+  return await apiFetch(`/api/v1/customer/orders/${cleanId}/invoice`);
+};
 
-  const invoiceHtml = buildSingleInvoiceHtml(order);
-  const fullHtml = createInvoiceDocument(invoiceHtml, title);
+/**
+ * Builds HTML for dynamic invoice returned directly by the API endpoint:
+ * /api/v1/customer/orders/:order_id/invoice
+ */
+export const buildDynamicInvoiceHtml = (invoiceData) => {
+  if (!invoiceData) return "";
 
-  // 1. Direct file download as HTML file
-  const blob = new Blob([fullHtml], { type: "text/html;charset=utf-8" });
-  const downloadUrl = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = downloadUrl;
-  link.download = `${title}.html`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+  const payload = invoiceData?.data || invoiceData;
+  const company = payload?.company_info || {};
+  const invoiceInfo = payload?.invoice_info || {};
+  const billTo = payload?.bill_to || {};
+  const deliveryAddress = payload?.delivery_address || {};
+  const items = payload?.items || [];
+  const summary = payload?.summary || {};
+  const footer = payload?.footer || {};
 
-  // 2. Open printable preview window so user can also Save as PDF directly
-  const printWindow = window.open("", "_blank");
-  if (printWindow) {
-    printWindow.document.open();
-    printWindow.document.write(fullHtml);
-    printWindow.document.close();
-    setTimeout(() => {
-      try {
-        printWindow.focus();
-        printWindow.print();
-      } catch (e) {
-        console.error("Auto print failed:", e);
-      }
-    }, 400);
+  // Company details from API
+  const companyName = company.company_name || "KKISANFRESH DAILY PRIVATE LIMITED";
+  const brandName = company.brand_name || "KISAN DAILY FRESH";
+  const tagline = company.tagline || "Farm Fresh. Delivered to Your Doorstep.";
+  const logoUrl = company.logo_url || INVOICE_LOGO_BASE64;
+  const companyAddress = company.address || "CTS No 1108/7, Office No 5, 6 Ground Floor, Business Square Unnati Housing Soc, Model Colony, Shivajinagar Pune 411016, Maharashtra, India";
+  const companyPhone = company.phone || "9699664866";
+  const companyEmail = company.email || "customercare@kisandailyfresh.in";
+  const companyWebsite = company.website || "www.kisandailyfresh.in";
+  const gstin = company.gstin || "27AAMCK3978L1ZO";
+  const fssai = company.fssai_lic_no || "11526084000116";
+
+  // Invoice & Order details from API
+  const invoiceTitle = invoiceInfo.invoice_title || "SALES INVOICE";
+  const invoiceNo = invoiceInfo.invoice_no || `KDF/INV/26-27/${String(invoiceInfo.order_id || "").padStart(5, "0")}`;
+  const orderNo = invoiceInfo.order_no || `ORD-${invoiceInfo.order_id || ""}`;
+  const orderDate = invoiceInfo.order_date || "";
+  const invoiceDate = invoiceInfo.invoice_date || orderDate || "";
+  const paymentMode = (invoiceInfo.payment_mode || "UPI").toUpperCase();
+  const paymentStatus = invoiceInfo.payment_status || "Pending";
+  const deliveryOption = invoiceInfo.delivery_option || "Standard Delivery";
+  const deliveryTime = invoiceInfo.delivery_time || "";
+
+  // Bill To details from API
+  const rawBillToName = billTo.name ? billTo.name.trim() : "";
+  const billToName = rawBillToName
+    ? (/^(Mr\.|Ms\.|Mrs\.|Dr\.)/i.test(rawBillToName) ? rawBillToName : `Mr. ${rawBillToName}`)
+    : "Valued Customer";
+
+  let billAddressLines = [];
+  if (billTo.address) {
+    billAddressLines.push(billTo.address);
+    const cityPin = [billTo.city, billTo.pincode].filter(Boolean).join(" - ");
+    const stateCountry = [billTo.state, billTo.country || "India"].filter(Boolean).join(", ");
+    const line2 = [cityPin, stateCountry].filter(Boolean).join(", ");
+    if (line2) billAddressLines.push(line2);
+  } else if (billTo.full_address) {
+    billAddressLines.push(billTo.full_address);
   }
 
-  setTimeout(() => URL.revokeObjectURL(downloadUrl), 10000);
+  const billToMobile = billTo.mobile || "";
+  const billToEmail = billTo.email || "";
+
+  // Delivery Address details from API
+  const rawDeliveryName = deliveryAddress.name ? deliveryAddress.name.trim() : rawBillToName;
+  const deliveryName = rawDeliveryName
+    ? (/^(Mr\.|Ms\.|Mrs\.|Dr\.)/i.test(rawDeliveryName) ? rawDeliveryName : `Mr. ${rawDeliveryName}`)
+    : billToName;
+
+  let deliveryAddressLines = [];
+  if (deliveryAddress.address) {
+    deliveryAddressLines.push(deliveryAddress.address);
+    const cityPin = [deliveryAddress.city, deliveryAddress.pincode].filter(Boolean).join(" - ");
+    const stateCountry = [deliveryAddress.state, deliveryAddress.country || "India"].filter(Boolean).join(", ");
+    const line2 = [cityPin, stateCountry].filter(Boolean).join(", ");
+    if (line2) deliveryAddressLines.push(line2);
+  } else if (deliveryAddress.full_address) {
+    deliveryAddressLines.push(deliveryAddress.full_address);
+  } else {
+    deliveryAddressLines = [...billAddressLines];
+  }
+
+  const deliveryMobile = deliveryAddress.mobile || billToMobile;
+  const landmark = deliveryAddress.landmark || "";
+
+  // Items table rows from API
+  const tableRowsHtml = items.length > 0 ? items.map((item, idx) => {
+    const srNo = item.sr_no ?? (idx + 1);
+    const name = item.item_name || item.product_name || item.name || "Product";
+    const variant = (item.variant_name || item.variant || "").trim();
+    const displayName = variant && !name.toLowerCase().includes(variant.toLowerCase())
+      ? `${name} (${variant})`
+      : name;
+    const hsn = item.hsn_sac || item.hsn_code || "0401";
+    const qty = item.qty ?? item.quantity ?? 1;
+    const unit = item.unit || "Pcs";
+    const unitPrice = formatNumber(item.unit_price ?? item.price ?? 0);
+    const taxable = formatNumber(item.taxable_amount ?? (Number(unitPrice) * Number(qty)));
+    const gstPercentage = item.gst_percentage ?? (item.gst_rate != null ? `${item.gst_rate}%` : "0%");
+    const gstAmt = formatNumber(item.gst_amount ?? 0);
+    const total = formatNumber(item.total_amount ?? item.total ?? (Number(taxable) + Number(gstAmt)));
+
+    return `
+      <tr style="border-bottom: 1px solid #f3f4f6; font-size: 11px;">
+        <td style="padding: 7px 4px; text-align: center; color: #111827;">${srNo}</td>
+        <td style="padding: 7px 8px; text-align: left; color: #111827; font-weight: 500;">${displayName}</td>
+        <td style="padding: 7px 4px; text-align: center; color: #111827;">${hsn}</td>
+        <td style="padding: 7px 4px; text-align: center; color: #111827;">${qty}</td>
+        <td style="padding: 7px 4px; text-align: center; color: #111827;">${unit}</td>
+        <td style="padding: 7px 4px; text-align: right; color: #111827;">${unitPrice}</td>
+        <td style="padding: 7px 4px; text-align: right; color: #111827;">${taxable}</td>
+        <td style="padding: 7px 4px; text-align: center; color: #111827;">${gstPercentage}</td>
+        <td style="padding: 7px 4px; text-align: right; color: #111827;">${gstAmt}</td>
+        <td style="padding: 7px 8px; text-align: right; color: #111827;">${total}</td>
+      </tr>
+    `;
+  }).join("") : `
+    <tr>
+      <td colspan="10" style="padding: 16px; text-align: center; color: #6b7280; font-size: 11px;">No items listed in order</td>
+    </tr>
+  `;
+
+  // Summary & Totals from API
+  const totalItems = summary.total_items ?? items.length;
+  const subTotal = formatNumber(summary.sub_total ?? 0);
+  const deliveryCharge = formatNumber(summary.delivery_charge ?? 0);
+  const rawDeliveryLabel = summary.delivery_charge_label || "Delivery Charge";
+  const deliveryChargeLabel = rawDeliveryLabel.toLowerCase().includes("delivery") || rawDeliveryLabel.toLowerCase().includes("charge")
+    ? rawDeliveryLabel
+    : `Delivery Charge (${rawDeliveryLabel})`;
+  const discountAmount = parseFloat(summary.discount_amount ?? 0);
+  const taxableAmount = formatNumber(summary.taxable_amount ?? summary.sub_total ?? 0);
+  const totalGst = formatNumber(summary.total_gst ?? 0);
+  const finalBill = formatNumber(summary.final_bill ?? summary.grand_total ?? 0);
+  const amountInWords = summary.amount_in_words || amountToWordsIndian(finalBill);
+
+  // Footer messages from API
+  const footerMessage = footer.message || "Thank you for choosing Kisan Daily Fresh! ♥";
+  const footerTerms = footer.terms || "This is a computer generated invoice and does not require a physical signature.";
+
+  return `
+    <div class="invoice-wrapper" style="max-width: 820px; margin: 0 auto 24px auto; background: #ffffff; padding: 28px 32px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #111827; box-sizing: border-box; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08); border-radius: 4px; page-break-after: always; break-after: page;">
+
+      <!-- TOP HEADER -->
+      <table style="width: 100%; border-collapse: collapse; margin-bottom: 6px;">
+        <tr>
+          <!-- LEFT: LOGO + COMPANY DETAILS -->
+          <td style="vertical-align: top; width: 58%; padding-right: 12px;">
+            <table style="border-collapse: collapse;">
+              <tr>
+                <td style="vertical-align: top; width: 88px; padding-right: 14px;">
+                  <img src="${logoUrl}" alt="${brandName}" onerror="this.onerror=null;this.src='${INVOICE_LOGO_BASE64}'" style="width: 82px; height: 82px; object-fit: contain; border-radius: 8px; display: block;" />
+                </td>
+                <td style="vertical-align: top;">
+                  <div style="font-size: 23px; font-weight: 900; color: #006837; letter-spacing: -0.3px; line-height: 1.15;">${brandName}</div>
+                  <div style="font-size: 11.5px; color: #78350f; font-weight: 600; margin-top: 3px;">${tagline}</div>
+                  <div style="font-size: 12.5px; font-weight: 800; color: #111827; margin-top: 6px;">${companyName}</div>
+                  <div style="font-size: 10.5px; color: #374151; line-height: 1.4; margin-top: 2px;">${companyAddress}</div>
+                  <div style="font-size: 10.5px; color: #374151; line-height: 1.4;">Phone: ${companyPhone}</div>
+                  <div style="font-size: 10.5px; color: #374151; line-height: 1.4;">${companyEmail} | ${companyWebsite}</div>
+                </td>
+              </tr>
+            </table>
+
+            <!-- GSTIN & FSSAI BOX -->
+            <div style="margin-top: 10px; border: 1.5px solid #006837; border-radius: 6px; padding: 4px 14px; display: inline-block; font-size: 10.5px; font-weight: 700; color: #111827;">
+              <span>GSTIN: ${gstin}</span>
+              <span style="margin-left: 24px;">FSSAI Lic. No.: ${fssai}</span>
+            </div>
+          </td>
+
+          <!-- RIGHT: SALES INVOICE BADGE & ORDER DETAILS -->
+          <td style="vertical-align: top; width: 42%; text-align: right;">
+            <div style="margin-bottom: 12px;">
+              <span style="background: #006837; color: #ffffff; padding: 7px 26px; border-radius: 6px; font-size: 15px; font-weight: 800; letter-spacing: 0.5px; display: inline-block; text-transform: uppercase;">${invoiceTitle}</span>
+            </div>
+            <table style="width: 100%; font-size: 11px; border-collapse: collapse; text-align: left; margin-left: auto;">
+              <tr>
+                <td style="padding: 2px 0; color: #111827; width: 42%; font-weight: 500;">Invoice No. :</td>
+                <td style="padding: 2px 0; color: #111827; font-weight: 500;">${invoiceNo}</td>
+              </tr>
+              <tr>
+                <td style="padding: 2px 0; color: #111827; font-weight: 500;">Order No. :</td>
+                <td style="padding: 2px 0; color: #111827; font-weight: 500;">${orderNo}</td>
+              </tr>
+              <tr>
+                <td style="padding: 2px 0; color: #111827; font-weight: 500;">Order Date :</td>
+                <td style="padding: 2px 0; color: #111827; font-weight: 500;">${orderDate}</td>
+              </tr>
+              <tr>
+                <td style="padding: 2px 0; color: #111827; font-weight: 500;">Invoice Date :</td>
+                <td style="padding: 2px 0; color: #111827; font-weight: 500;">${invoiceDate}</td>
+              </tr>
+              <tr>
+                <td style="padding: 2px 0; color: #111827; font-weight: 500;">Payment Mode :</td>
+                <td style="padding: 2px 0; color: #111827; font-weight: 500;">${paymentMode}</td>
+              </tr>
+              <tr>
+                <td style="padding: 2px 0; color: #111827; font-weight: 500;">Payment Status :</td>
+                <td style="padding: 2px 0; color: #111827; font-weight: 500;">${paymentStatus}</td>
+              </tr>
+              <tr>
+                <td style="padding: 2px 0; color: #111827; font-weight: 500;">Delivery Option :</td>
+                <td style="padding: 2px 0; color: #111827; font-weight: 500;">${deliveryOption}</td>
+              </tr>
+              ${deliveryTime ? `<tr>
+                <td style="padding: 2px 0; color: #111827; font-weight: 500;">Delivery Time :</td>
+                <td style="padding: 2px 0; color: #111827; font-weight: 500;">${deliveryTime}</td>
+              </tr>` : ""}
+            </table>
+          </td>
+        </tr>
+      </table>
+
+      <!-- GREEN HORIZONTAL LINE -->
+      <div style="border-bottom: 2px solid #006837; margin: 12px 0 16px 0;"></div>
+
+      <!-- BILL TO & DELIVERY ADDRESS -->
+      <table style="width: 100%; border-collapse: collapse; margin-bottom: 18px;">
+        <tr>
+          <!-- BILL TO -->
+          <td style="width: 50%; vertical-align: top; padding-right: 15px;">
+            <div style="font-size: 13px; font-weight: 800; color: #006837; margin-bottom: 6px; letter-spacing: 0.3px;">BILL TO</div>
+            <div style="font-size: 11px; color: #111827; line-height: 1.45;">
+              <div style="font-weight: 600;">${billToName}</div>
+              ${billAddressLines.map(l => `<div>${l}</div>`).join("")}
+              ${billToMobile ? `<div>Mobile: ${billToMobile}</div>` : ""}
+              ${billToEmail ? `<div>Email: ${billToEmail}</div>` : ""}
+            </div>
+          </td>
+
+          <!-- DELIVERY ADDRESS -->
+          <td style="width: 50%; vertical-align: top; border-left: 1.5px solid #006837; padding-left: 20px;">
+            <div style="font-size: 13px; font-weight: 800; color: #006837; margin-bottom: 6px; letter-spacing: 0.3px;">DELIVERY ADDRESS</div>
+            <div style="font-size: 11px; color: #111827; line-height: 1.45;">
+              <div style="font-weight: 600;">${deliveryName}</div>
+              ${deliveryAddressLines.map(l => `<div>${l}</div>`).join("")}
+              ${deliveryMobile ? `<div>Mobile: ${deliveryMobile}</div>` : ""}
+              ${landmark ? `<div>Landmark: ${landmark}</div>` : ""}
+            </div>
+          </td>
+        </tr>
+      </table>
+
+      <!-- ITEMS TABLE -->
+      <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+        <thead>
+          <tr style="background: #006837; color: #ffffff;">
+            <th style="padding: 7px 4px; font-size: 11px; font-weight: 700; text-align: center; width: 32px;">Sr.</th>
+            <th style="padding: 7px 8px; font-size: 11px; font-weight: 700; text-align: left;">Item Name</th>
+            <th style="padding: 7px 4px; font-size: 11px; font-weight: 700; text-align: center; width: 64px;">HSN/SAC</th>
+            <th style="padding: 7px 4px; font-size: 11px; font-weight: 700; text-align: center; width: 50px;">Qty</th>
+            <th style="padding: 7px 4px; font-size: 11px; font-weight: 700; text-align: center; width: 50px;">Unit</th>
+            <th style="padding: 7px 4px; font-size: 11px; font-weight: 700; text-align: right; width: 70px;">Unit Price</th>
+            <th style="padding: 7px 4px; font-size: 11px; font-weight: 700; text-align: right; width: 70px;">Taxable</th>
+            <th style="padding: 7px 4px; font-size: 11px; font-weight: 700; text-align: center; width: 50px;">GST %</th>
+            <th style="padding: 7px 4px; font-size: 11px; font-weight: 700; text-align: right; width: 65px;">GST Amt</th>
+            <th style="padding: 7px 8px; font-size: 11px; font-weight: 700; text-align: right; width: 70px;">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${tableRowsHtml}
+        </tbody>
+      </table>
+
+      <!-- BOTTOM SUMMARY -->
+      <table style="width: 100%; border-collapse: collapse;">
+        <tr>
+          <!-- LEFT: TOTAL ITEMS & AMOUNT IN WORDS -->
+          <td style="width: 52%; vertical-align: top; padding-right: 20px;">
+            <div style="font-size: 12.5px; font-weight: 700; color: #111827; margin-bottom: 24px;">Total Items: ${totalItems}</div>
+            <div style="font-size: 11.5px; font-weight: 800; color: #006837; margin-bottom: 5px; text-transform: uppercase;">AMOUNT IN WORDS</div>
+            <div style="font-size: 11.5px; font-weight: 500; color: #111827; line-height: 1.45; max-width: 320px;">${amountInWords}</div>
+          </td>
+
+          <!-- RIGHT: TOTALS & FINAL BILL -->
+          <td style="width: 48%; vertical-align: top;">
+            <table style="width: 100%; font-size: 11.5px; border-collapse: collapse;">
+              <tr>
+                <td style="padding: 4px 0; color: #111827; font-weight: 500;">Sub Total</td>
+                <td style="padding: 4px 0; text-align: right; color: #111827; font-weight: 600;">&#8377; ${subTotal}</td>
+              </tr>
+              <tr>
+                <td style="padding: 4px 0; color: #111827; font-weight: 500;">${deliveryChargeLabel}</td>
+                <td style="padding: 4px 0; text-align: right; color: #111827; font-weight: 600;">&#8377; ${deliveryCharge}</td>
+              </tr>
+              ${discountAmount > 0 ? `
+              <tr>
+                <td style="padding: 4px 0; color: #15803d; font-weight: 500;">Discount</td>
+                <td style="padding: 4px 0; text-align: right; color: #15803d; font-weight: 600;">- &#8377; ${formatNumber(discountAmount)}</td>
+              </tr>` : ""}
+              <tr>
+                <td style="padding: 4px 0; color: #111827; font-weight: 500;">Taxable Amount</td>
+                <td style="padding: 4px 0; text-align: right; color: #111827; font-weight: 600;">&#8377; ${taxableAmount}</td>
+              </tr>
+              <tr>
+                <td style="padding: 4px 0; color: #111827; font-weight: 500;">Total GST</td>
+                <td style="padding: 4px 0; text-align: right; color: #111827; font-weight: 600;">&#8377; ${totalGst}</td>
+              </tr>
+            </table>
+
+            <!-- FINAL BILL PILL -->
+            <div style="background: #006837; color: #ffffff; border-radius: 6px; padding: 7px 16px; margin-top: 10px; display: flex; justify-content: space-between; align-items: center;">
+              <span style="font-size: 14px; font-weight: 800; letter-spacing: 0.5px;">FINAL BILL</span>
+              <span style="font-size: 15px; font-weight: 800;">&#8377; ${finalBill}</span>
+            </div>
+          </td>
+        </tr>
+      </table>
+
+      <!-- FOOTER -->
+      <div style="margin-top: 24px; padding-top: 12px; border-top: 1px dashed #d1d5db; text-align: center; color: #6b7280; font-size: 10px;">
+        <div style="font-weight: 600; color: #006837; font-size: 11px; margin-bottom: 2px;">${footerMessage}</div>
+        <div>${footerTerms}</div>
+      </div>
+
+    </div>
+  `;
+};
+
+/**
+ * Fetches dynamic invoice data from API and downloads / opens printable window.
+ * Matches endpoint: /api/v1/customer/orders/:order_id/invoice
+ * @param {number|string|object} orderIdOrOrder - order ID or order object containing order_id / id
+ */
+export const fetchAndDownloadInvoice = async (orderIdOrOrder) => {
+  let orderId = null;
+  if (typeof orderIdOrOrder === "object" && orderIdOrOrder !== null) {
+    orderId = orderIdOrOrder.order_id ?? orderIdOrOrder.id;
+  } else if (orderIdOrOrder) {
+    orderId = orderIdOrOrder;
+  }
+
+  if (!orderId) {
+    toast.error("Order ID not found. Unable to download invoice.");
+    return false;
+  }
+
+  const cleanOrderId = String(orderId).replace(/^#/, "");
+  const toastId = toast.loading("Fetching invoice from server...", { id: `invoice-download-${cleanOrderId}` });
+
+  try {
+    const res = await apiFetch(`/api/v1/customer/orders/${cleanOrderId}/invoice`);
+    const invoiceData = res?.data;
+
+    if (!invoiceData) {
+      throw new Error(res?.message || "Invoice details not found for this order.");
+    }
+
+    const invoiceInfo = invoiceData.invoice_info || {};
+    const orderNo = invoiceInfo.order_no || invoiceInfo.invoice_no || `ORD_${cleanOrderId}`;
+    const fileTitle = `Invoice_${String(orderNo).replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+
+    const invoiceHtml = buildDynamicInvoiceHtml(invoiceData);
+    const fullHtml = createInvoiceDocument(invoiceHtml, fileTitle);
+
+    // 1. Direct file download as HTML file
+    const blob = new Blob([fullHtml], { type: "text/html;charset=utf-8" });
+    const downloadUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = downloadUrl;
+    link.download = `${fileTitle}.html`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    // 2. Open printable preview window so user can also Save as PDF directly
+    const printWindow = window.open("", "_blank");
+    if (printWindow) {
+      printWindow.document.open();
+      printWindow.document.write(fullHtml);
+      printWindow.document.close();
+      setTimeout(() => {
+        try {
+          printWindow.focus();
+          printWindow.print();
+        } catch (e) {
+          console.error("Auto print failed:", e);
+        }
+      }, 400);
+    }
+
+    setTimeout(() => URL.revokeObjectURL(downloadUrl), 10000);
+
+    toast.success("Invoice downloaded successfully!", { id: toastId });
+    return true;
+  } catch (error) {
+    console.error("Failed to fetch dynamic invoice:", error);
+    toast.error(error.message || "Failed to download invoice. Please try again.", { id: toastId });
+    return false;
+  }
+};
+
+/**
+ * Downloads a single order invoice dynamically from API.
+ * Compatible drop-in replacement for previous downloadInvoice callers.
+ */
+export const downloadInvoice = (orderIdOrOrder) => {
+  return fetchAndDownloadInvoice(orderIdOrOrder);
 };
 
 /**
  * Downloads invoices for all orders in the list
  */
-export const downloadAllInvoices = (orders = []) => {
+export const downloadAllInvoices = async (orders = []) => {
   if (!orders || orders.length === 0) return;
 
-  const combinedHtml = orders.map((ord) => buildSingleInvoiceHtml(ord)).join("");
-  const title = `All_Invoices_KisanDailyFresh_${new Date().toISOString().slice(0, 10)}`;
-  const fullHtml = createInvoiceDocument(combinedHtml, title);
+  const toastId = toast.loading(`Fetching ${orders.length} invoices...`, { id: "bulk-invoice-download" });
 
-  const blob = new Blob([fullHtml], { type: "text/html;charset=utf-8" });
-  const downloadUrl = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = downloadUrl;
-  link.download = `${title}.html`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+  try {
+    const htmlSnippets = [];
 
-  const printWindow = window.open("", "_blank");
-  if (printWindow) {
-    printWindow.document.open();
-    printWindow.document.write(fullHtml);
-    printWindow.document.close();
-    setTimeout(() => {
-      try {
-        printWindow.focus();
-        printWindow.print();
-      } catch (e) {
-        console.error("Auto print failed:", e);
+    for (const ord of orders) {
+      const orderId = ord.order_id ?? ord.id;
+      if (orderId) {
+        try {
+          const res = await apiFetch(`/api/v1/customer/orders/${orderId}/invoice`);
+          if (res?.data) {
+            htmlSnippets.push(buildDynamicInvoiceHtml(res.data));
+            continue;
+          }
+        } catch (e) {
+          console.warn(`Could not fetch dynamic invoice for order ${orderId}:`, e);
+        }
       }
-    }, 400);
-  }
+      // Fallback if individual API fetch failed
+      htmlSnippets.push(buildSingleInvoiceHtml(ord));
+    }
 
-  setTimeout(() => URL.revokeObjectURL(downloadUrl), 10000);
+    const title = `All_Invoices_KisanDailyFresh_${new Date().toISOString().slice(0, 10)}`;
+    const fullHtml = createInvoiceDocument(htmlSnippets.join(""), title);
+
+    const blob = new Blob([fullHtml], { type: "text/html;charset=utf-8" });
+    const downloadUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = downloadUrl;
+    link.download = `${title}.html`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    const printWindow = window.open("", "_blank");
+    if (printWindow) {
+      printWindow.document.open();
+      printWindow.document.write(fullHtml);
+      printWindow.document.close();
+      setTimeout(() => {
+        try {
+          printWindow.focus();
+          printWindow.print();
+        } catch (e) {
+          console.error("Auto print failed:", e);
+        }
+      }, 400);
+    }
+
+    setTimeout(() => URL.revokeObjectURL(downloadUrl), 10000);
+    toast.success("Invoices downloaded successfully!", { id: toastId });
+  } catch (error) {
+    console.error("Bulk invoice download error:", error);
+    toast.error("Failed to download all invoices.", { id: toastId });
+  }
 };

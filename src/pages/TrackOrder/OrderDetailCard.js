@@ -1,7 +1,10 @@
 import React from 'react';
 import { buildAssetUrl } from '../../utils/api';
 import { ORDER_STATUSES } from './trackOrderConstants';
+import { fetchAndDownloadInvoice } from '../../utils/invoiceGenerator';
+import toast from 'react-hot-toast';
 import CancelOutlinedIcon from '@mui/icons-material/CancelOutlined';
+import DownloadOutlinedIcon from '@mui/icons-material/DownloadOutlined';
 import ImageNotSupportedOutlinedIcon from '@mui/icons-material/ImageNotSupportedOutlined';
 import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
 import PaymentOutlinedIcon from '@mui/icons-material/PaymentOutlined';
@@ -39,6 +42,11 @@ const InfoRow = ({ label, value }) =>
   ) : null;
 
 const OrderDetailCard = ({ order, onCancel }) => {
+  const handleDownloadInvoice = async () => {
+    const orderId = order?.order_id ?? order?.id;
+    if (!orderId) { toast.error('Order ID not available for invoice'); return; }
+    await fetchAndDownloadInvoice(orderId);
+  };
   const statusLabel = ORDER_STATUSES[order.status]?.label ?? order.status;
   const statusColor = STATUS_COLORS[order.status] ?? 'bg-gray-100 text-gray-700';
   const canCancel   = !['DELIVERED', 'CANCELLED', 'SHIPPED', 'delivered', 'cancelled', 'shipped'].includes(order.status);
@@ -233,6 +241,15 @@ const OrderDetailCard = ({ order, onCancel }) => {
           <p className="text-xl font-extrabold text-primary-600">₹{Number(total).toFixed(2)}</p>
         </div>
       </div>
+
+      {/* ── Invoice button ── */}
+      <button
+        onClick={handleDownloadInvoice}
+        className="mt-4 w-full rounded-2xl border-2 border-primary-200 bg-primary-50 py-3 text-sm font-bold text-primary-700 transition-all hover:bg-primary-100 active:scale-95 flex items-center justify-center gap-2"
+      >
+        <DownloadOutlinedIcon style={{ fontSize: 18 }} />
+        Download Invoice
+      </button>
 
       {/* ── Cancel button ── */}
       {canCancel && onCancel && (

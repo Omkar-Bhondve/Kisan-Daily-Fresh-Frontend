@@ -28,7 +28,6 @@ const Categories = () => {
   const {
     categories,
     fetchCategories,
-    setSelectedCategory,
     selectedCategory,
     categories_loading,
   } = useStore();
@@ -36,9 +35,8 @@ const Categories = () => {
 
   useEffect(() => { fetchCategories(); }, [fetchCategories]);
 
-  const handleClick = (categoryId) => {
-    setSelectedCategory(categoryId);
-    navigate(`/products/${categoryId}`);
+  const handleClick = (category) => {
+    navigate(`/products?category=${category.slug}`);
   };
 
   return (
@@ -67,9 +65,9 @@ const Categories = () => {
               <CategoryCard
                 key={category.category_id}
                 category={category}
-                isActive={String(selectedCategory) === String(category.category_id)}
+                isActive={selectedCategory === category.slug}
                 colorConfig={COLOR_CONFIGS[index % COLOR_CONFIGS.length]}
-                onClick={handleClick}
+                onClick={() => handleClick(category)}
               />
             ))}
           </div>

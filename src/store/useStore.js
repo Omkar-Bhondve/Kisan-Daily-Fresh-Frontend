@@ -45,8 +45,7 @@ const useStore = create(
         cart_count: state.cart_count,
         cart_total: state.cart_total,
         cart_gst_total: state.cart_gst_total,
-        // don't persist `searchQuery` so the search clears on page reload
-        selectedCategory: state.selectedCategory,
+        // don't persist `searchQuery` or `selectedCategory` so route is the single source of truth
         notifications: state.notifications,
         buyNowItem: state.buyNowItem,
         // user & isAuthenticated are NOT persisted.

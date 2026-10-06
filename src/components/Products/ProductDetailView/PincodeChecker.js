@@ -1,13 +1,19 @@
 import React, { useState } from "react";
 import usePincodeCheck from "../../../utils/usePincodeCheck";
+import useStore from "../../../store/useStore";
 
 const PincodeChecker = ({
   initialPincode = "",
+  productId = null,
   onPincodeChange,
   className = "",
 }) => {
   const [pincode, setPincode] = useState(initialPincode);
-  const { status, message, data } = usePincodeCheck(pincode);
+  const { status, message, data, productAvailability } = usePincodeCheck(pincode, productId);
+  const defaultPincode = useStore((s) => {
+    const def = s.user_addresses?.find((a) => a.is_default) ?? s.user_addresses?.[0];
+    return def?.pincode || "";
+  });
 
   const handleInputChange = (e) => {
     const cleanPin = e.target.value.replace(/\D/g, "").slice(0, 6);
@@ -21,6 +27,12 @@ const PincodeChecker = ({
   const isServiceable = status === "serviceable";
   const isNotServiceable = status === "not_serviceable" || status === "error";
   const isChecking = status === "checking";
+
+  // Product-level stock info (only present when productId is passed)
+  const isOutOfStock =
+    isServiceable &&
+    productAvailability &&
+    productAvailability.product_available === false;
 
   return (
     <div className={`mt-4 ${className}`}>
@@ -40,13 +52,15 @@ const PincodeChecker = ({
               ? "border-gray-300 text-gray-500"
               : isComplete
                 ? isServiceable
-                  ? "border-[#00a859] text-[#00a859] focus:ring-1 focus:ring-[#00a859]"
+                  ? isOutOfStock
+                    ? "border-amber-500 text-amber-600 focus:ring-1 focus:ring-amber-500"
+                    : "border-[#00a859] text-[#00a859] focus:ring-1 focus:ring-[#00a859]"
                   : isNotServiceable
                     ? "border-[#ea580c] text-[#ea580c] focus:ring-1 focus:ring-[#ea580c]"
                     : "border-gray-300 text-gray-800 focus:ring-1 focus:ring-gray-300"
                 : "border-[#00a859] text-[#00a859] focus:ring-1 focus:ring-[#00a859]"
           }`}
-          placeholder="411028"
+          placeholder={defaultPincode || "Pincode"}
         />
       </div>
 
@@ -66,20 +80,32 @@ const PincodeChecker = ({
       {/* Result Messages */}
       {isComplete && !isChecking && (isServiceable || isNotServiceable) && (
         <div className="mt-1.5 text-[11px] font-bold">
-          {isServiceable ? (
+          {isNotServiceable ? (
+            <span className="flex items-center gap-1 text-[#ea580c]">
+              <span>⚠️</span>
+              {message || "Delivery is not available for this pincode. Coming soon!"}
+            </span>
+          ) : isOutOfStock ? (
+            <span className="flex flex-col gap-0.5">
+              <span className="flex items-center gap-1 text-[#00a859]">
+                <span>✓</span>
+                Delivery available
+                {data?.area_name && (
+                  <span className="ml-1 font-normal text-gray-500">({data.area_name})</span>
+                )}
+              </span>
+              <span className="flex items-center gap-1 text-amber-600">
+                <span>⚠️</span>
+                {productAvailability.message || "This product is currently out of stock at your location"}
+              </span>
+            </span>
+          ) : (
             <span className="flex items-center gap-1 text-[#00a859]">
               <span>✓</span>
               {message || "Delivery is available for this pincode"}
               {data?.area_name && (
-                <span className="ml-1 font-normal text-gray-500">
-                  ({data.area_name})
-                </span>
+                <span className="ml-1 font-normal text-gray-500">({data.area_name})</span>
               )}
-            </span>
-          ) : (
-            <span className="flex items-center gap-1 text-[#ea580c]">
-              <span>⚠️</span>
-              {message || "Delivery is not available for this pincode. Coming soon!"}
             </span>
           )}
         </div>

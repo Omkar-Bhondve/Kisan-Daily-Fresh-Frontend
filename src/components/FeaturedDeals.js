@@ -5,6 +5,7 @@ import useStore from '../store/useStore';
 import { buildAssetUrl } from '../utils/api';
 import { isSameCartItem } from '../utils/cartItem';
 import WishlistButton from './Products/WishlistButton';
+import { getProductPath } from '../utils/productSlug';
 
 
 const getProductId = (product) => product.product_id ?? product.id;
@@ -125,7 +126,10 @@ const HeroDealCard = React.memo(({ product, onAddToCart, onIncrement, onDecremen
   const originalPrice = getPrice(product.originalPrice ?? product.original_price);
   const discount = getDiscount(product);
   const image = getImage(product);
-  const openProduct = () => navigate(`/product/${productId}`);
+  const openProduct = () => {
+    const productPath = getProductPath(product);
+    if (productPath) navigate(productPath);
+  };
 
   return (
     <div
@@ -214,7 +218,7 @@ const HeroDealCard = React.memo(({ product, onAddToCart, onIncrement, onDecremen
       </div>
     </div>
   );
-};
+});
 
 const SmallDealCard = React.memo(({ product, index, onAddToCart, onIncrement, onDecrement, adding, cartItem }) => {
   const navigate = useNavigate();
@@ -226,7 +230,10 @@ const SmallDealCard = React.memo(({ product, index, onAddToCart, onIncrement, on
   const originalPrice = getPrice(product.originalPrice ?? product.original_price);
   const discount = getDiscount(product);
   const image = getImage(product);
-  const openProduct = () => navigate(`/product/${productId}`);
+  const openProduct = () => {
+    const productPath = getProductPath(product);
+    if (productPath) navigate(productPath);
+  };
   const backgrounds = ['bg-amber-50', 'bg-sky-50', 'bg-rose-50'];
 
   return (

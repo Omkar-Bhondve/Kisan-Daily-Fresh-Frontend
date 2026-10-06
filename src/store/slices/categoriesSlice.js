@@ -3,6 +3,7 @@ import { buildApiUrl, buildAssetUrl } from "../../utils/api";
 const normalizeCategory = (category) => ({
   ...category,
   id: category.category_id,
+  slug: category.slug || "",
   image: buildAssetUrl(category.image),
 });
 

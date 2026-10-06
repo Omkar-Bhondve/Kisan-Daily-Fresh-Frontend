@@ -5,6 +5,9 @@ import useStore from "../../../store/useStore";
 
 const extractImageCandidate = (val) => {
   if (!val) return null;
+  if (Array.isArray(val)) {
+    return val.map(extractImageCandidate).find(Boolean) || null;
+  }
   if (typeof val === "string") {
     const trimmed = val.trim();
     if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
@@ -15,10 +18,27 @@ const extractImageCandidate = (val) => {
         }
       } catch (e) {}
     }
+    if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+      try {
+        return extractImageCandidate(JSON.parse(trimmed));
+      } catch (e) {}
+    }
     return trimmed;
   }
   if (typeof val === "object") {
-    return val.url || val.image_path || val.path || val.src || null;
+    return (
+      val.url ||
+      val.image_url ||
+      val.product_image_url ||
+      val.image_path ||
+      val.path ||
+      val.src ||
+      val.image ||
+      val.product_image ||
+      val.file_path ||
+      val.filename ||
+      null
+    );
   }
   return null;
 };
@@ -63,12 +83,12 @@ const OrderItemThumb = ({ src, fallbackSrc, alt }) => {
 };
 
 const OrderConfirmedItems = ({ items = [], order = null, onViewDetails }) => {
-  const products = useStore((state) => state.products) || [];
+  const products = useStore((state) => state.products);
   const cart = useStore((state) => state.cart) || [];
   const cart_meta = useStore((state) => state.cart_meta);
 
   useEffect(() => {
-    if (!products || products.length === 0) {
+    if (products.length === 0) {
       useStore.getState().fetchProducts?.();
     }
   }, [products]);
@@ -256,14 +276,14 @@ const OrderConfirmedItems = ({ items = [], order = null, onViewDetails }) => {
               extractImageCandidate(item.photo) ||
               extractImageCandidate(item.primary_image) ||
               extractImageCandidate(item.product?.image) ||
+              extractImageCandidate(item.product?.image_url) ||
               extractImageCandidate(item.product?.image1) ||
               extractImageCandidate(item.product?.product_image) ||
-              (Array.isArray(item.images) && item.images.length > 0
-                ? extractImageCandidate(item.images[0])
-                : null) ||
-              (Array.isArray(item.gallery_images) && item.gallery_images.length > 0
-                ? extractImageCandidate(item.gallery_images[0])
-                : null) ||
+              extractImageCandidate(item.product?.primary_image) ||
+              extractImageCandidate(item.images) ||
+              extractImageCandidate(item.gallery_images) ||
+              extractImageCandidate(item.product?.images) ||
+              extractImageCandidate(item.product?.gallery_images) ||
               extractImageCandidate(item.variant?.image) ||
               extractImageCandidate(item.variant_image);
 
@@ -274,6 +294,7 @@ const OrderConfirmedItems = ({ items = [], order = null, onViewDetails }) => {
                 ? extractImageCandidate(matchedProduct.images[0])
                 : null) ||
               extractImageCandidate(matchedProduct?.image2) ||
+              extractImageCandidate(matchedProduct?.gallery_images) ||
               extractImageCandidate(matchedCartItem?.image) ||
               extractImageCandidate(matchedCartItem?.image1);
 

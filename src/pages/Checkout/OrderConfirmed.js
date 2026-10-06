@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 
@@ -7,12 +7,16 @@ import OrderConfirmedItems from "./components/OrderConfirmedItems";
 import OrderConfirmedPriceBreakdown from "./components/OrderConfirmedPriceBreakdown";
 import OrderConfirmedInfoGrid from "./components/OrderConfirmedInfoGrid";
 import TrustBadgesFooter from "../../components/TrustBadgesFooter";
-import { downloadInvoice } from "../../utils/invoiceGenerator";
+import { fetchAndDownloadInvoice } from "../../utils/invoiceGenerator";
 import useStore from "../../store/useStore";
 
 const OrderConfirmed = ({ order }) => {
   const navigate = useNavigate();
   const { cart_meta } = useStore();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [order?.order_id, order?.id]);
 
   // Dynamic delivery options lookup from API
   const deliveryOptions = cart_meta?.delivery_options || [];
@@ -44,14 +48,21 @@ const OrderConfirmed = ({ order }) => {
   };
 
   const items = resolvedOrder?.items || resolvedOrder?.order_items || [];
+  const [downloadingInvoice, setDownloadingInvoice] = useState(false);
 
-  const handleDownloadInvoice = () => {
-    if (!resolvedOrder) {
-      toast.error("Order details not available for invoice");
+  const handleDownloadInvoice = async () => {
+    const orderId = resolvedOrder?.order_id ?? resolvedOrder?.id ?? order?.order_id ?? order?.id;
+    if (!orderId) {
+      toast.error("Order ID not found for invoice");
       return;
     }
-    toast.success("Downloading invoice...", { duration: 4000 });
-    downloadInvoice(resolvedOrder);
+    if (downloadingInvoice) return;
+    setDownloadingInvoice(true);
+    try {
+      await fetchAndDownloadInvoice(orderId);
+    } finally {
+      setDownloadingInvoice(false);
+    }
   };
 
   const handleChatSupport = () => {
@@ -123,6 +134,23 @@ const OrderConfirmed = ({ order }) => {
 
         {/* 4. Continue Shopping Action */}
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+          <button
+            onClick={handleDownloadInvoice}
+            disabled={downloadingInvoice}
+            className="w-full sm:w-auto rounded-xl border-2 border-[#046a38] bg-white px-8 py-3.5 text-sm font-bold text-[#046a38] hover:bg-emerald-50 transition active:scale-95 text-center min-w-[200px] flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            {downloadingInvoice ? (
+              <svg className="h-4 w-4 shrink-0 animate-spin text-[#046a38]" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+              </svg>
+            ) : (
+              <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3M3 17v3a1 1 0 001 1h16a1 1 0 001-1v-3M3 17H1m2 0h18m0 0h2" />
+              </svg>
+            )}
+            {downloadingInvoice ? "Fetching Invoice..." : "Download Invoice"}
+          </button>
           <button
             onClick={() => navigate("/products")}
             className="w-full sm:w-auto rounded-xl bg-[#046a38] px-8 py-3.5 text-sm font-bold text-white shadow-md hover:bg-[#03522b] transition active:scale-95 text-center min-w-[200px]"

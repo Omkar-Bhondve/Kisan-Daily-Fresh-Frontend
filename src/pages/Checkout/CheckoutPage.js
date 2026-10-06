@@ -58,7 +58,6 @@ const CheckoutPage = () => {
     mergeGuestCartOnLogin,
     selected_address_id,
     setSelectedAddressId: setStoreSelectedAddressId,
-    user,
   } = useStore();
 
   const activeItems = buyNowItem ? [buyNowItem] : cart;
@@ -76,6 +75,13 @@ const CheckoutPage = () => {
   const [confirmedOrder, setConfirmedOrder] = useState(null);
   const [orderError, setOrderError] = useState(null);
   const isSubmitting = useRef(false); // guard against double-submit
+
+  // Auto-clear error banner after 5 seconds
+  useEffect(() => {
+    if (!orderError) return;
+    const timer = setTimeout(() => setOrderError(null), 5000);
+    return () => clearTimeout(timer);
+  }, [orderError]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -293,6 +299,9 @@ const CheckoutPage = () => {
       current_order: enrichedOrder,
     }));
 
+    // Set confirmed order BEFORE clearing cart to prevent empty-cart screen flash
+    setConfirmedOrder(enrichedOrder);
+
     if (buyNowItem) {
       clearBuyNowItem();
       useStore.getState().fetchCart?.();
@@ -330,7 +339,6 @@ const CheckoutPage = () => {
     );
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    setConfirmedOrder(enrichedOrder);
   };
 
   const verifyCashfreeOrder = async (order) => {
@@ -512,10 +520,22 @@ const CheckoutPage = () => {
           </div>
         </div>
 
-        {/* Error Alert */}
+        {/* Error Alert — auto-dismisses after 5 s */}
         {orderError && (
-          <div className="mb-4 rounded-xl bg-red-50 p-3.5 text-xs sm:text-sm text-red-600 border border-red-200 font-medium">
-            {orderError}
+          <div
+            className="mb-4 flex items-start justify-between gap-3 rounded-xl bg-red-50 p-3.5 text-xs sm:text-sm text-red-600 border border-red-200 font-medium animate-fade-in"
+          >
+            <span>{orderError}</span>
+            <button
+              type="button"
+              onClick={() => setOrderError(null)}
+              className="shrink-0 text-red-400 hover:text-red-600 transition"
+              aria-label="Dismiss error"
+            >
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
           </div>
         )}
 
@@ -538,6 +558,7 @@ const CheckoutPage = () => {
             cartCount={cart_meta?.total_items ?? cart_count}
             deliveryOption={deliveryOption}
             deliveryFee={activeDeliveryFee}
+            selectedTimeSlot={selectedTimeSlot}
           />
 
           <CheckoutPriceDetails

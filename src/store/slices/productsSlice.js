@@ -2,17 +2,22 @@ import { buildApiUrl, buildAssetUrl } from "../../utils/api";
 import { matchesProductSearch } from "../../utils/matchesProductSearch";
 
 const normalizeProduct = (product) => {
-  const startingPrice = Number.parseFloat(product.starting_price || 0);
   const imageUrls = [
+    product.image,
+    product.image_url,
+    product.product_image,
+    product.primary_image,
     product.image1,
     product.image2,
     product.image3,
     product.image4,
     product.image5,
     product.image6,
+    ...(Array.isArray(product.gallery_images) ? product.gallery_images : []),
   ]
     .filter(Boolean)
     .map(buildAssetUrl);
+  const validImageUrls = [...new Set(imageUrls.filter(Boolean))];
 
   const firstVariant = Array.isArray(product.variants) ? product.variants[0] : null;
   const priceVal = Number.parseFloat(
@@ -47,9 +52,9 @@ const normalizeProduct = (product) => {
     name: product.name ?? product.product_name ?? "Product",
     category: product.category_name || "",
     subcategory: product.subcategory_name || "",
-    image: imageUrls[0] || null,
-    image2: imageUrls[1] || null,
-    images: imageUrls,
+    image: validImageUrls[0] || null,
+    image2: validImageUrls[1] || null,
+    images: validImageUrls,
     price,
     originalPrice,
     discount: maxDiscount,
@@ -61,50 +66,50 @@ const normalizeProduct = (product) => {
   };
 };
 
-const matchesSelectedCategory = (product, selectedCategory, categories) => {
-  if (selectedCategory === "all" || selectedCategory === null) {
-    return true;
-  }
-
-  const normalizedSelection = String(selectedCategory).trim().toLowerCase();
-  const matchedCategory = categories.find(
-    (category) => String(category.category_id) === normalizedSelection,
-  );
-  const selectedCategoryName =
-    matchedCategory?.name?.trim().toLowerCase() || normalizedSelection;
-
-  return product.category?.trim().toLowerCase() === selectedCategoryName;
-};
-
 export const createProductsSlice = (set, get) => ({
   products: [],
   products_loading: false,
   products_loaded: false,
   products_error: null,
+  activeCategorySlug: null,
+  _fetchRequestId: 0,
   sort_by: "relevant",
   min_price: 0,
   max_price: 10000,
   filters: {},
 
-  fetchProducts: async () => {
-    if (!get().products_loaded || get().products.length === 0) {
-      set({ products_loading: true, products_error: null });
-    }
+  fetchProducts: async (categorySlug = null) => {
+    const requestId = (get()._fetchRequestId || 0) + 1;
+    const normalizedSlug = categorySlug && categorySlug !== 'all' ? String(categorySlug).trim() : null;
+
+    set({
+      _fetchRequestId: requestId,
+      activeCategorySlug: normalizedSlug,
+      products_loading: true,
+      products_loaded: false,
+      products: [],
+      products_error: null,
+    });
+
     try {
-      const response = await fetch(buildApiUrl("/api/v1/customer/products"));
+      const url = normalizedSlug
+        ? buildApiUrl(`/api/v1/customer/products/list?category=${encodeURIComponent(normalizedSlug)}&page=1&limit=100`)
+        : buildApiUrl(`/api/v1/customer/products/list?page=1&limit=100`);
+
+      const response = await fetch(url);
       if (!response.ok) throw new Error("Failed to fetch products");
 
       const data = await response.json();
-      if (!data.success) {
-        throw new Error(data.message || "Failed to fetch products");
+      if (!data.success) throw new Error(data.message || "Failed to fetch products");
+
+      // Stale request guard: if another fetchProducts has been initiated since, discard this response
+      if (get()._fetchRequestId !== requestId) {
+        return [];
       }
 
-      const products = (data.data || []).map(normalizeProduct);
-      const highestPrice = products.reduce(
-        (maxPrice, product) =>
-          product.price > maxPrice ? product.price : maxPrice,
-        0,
-      );
+      const rawList = data.data?.products ?? data.data ?? [];
+      const products = rawList.map(normalizeProduct);
+      const highestPrice = products.reduce((max, p) => p.price > max ? p.price : max, 0);
 
       set({
         products,
@@ -112,14 +117,16 @@ export const createProductsSlice = (set, get) => ({
         products_loaded: true,
         max_price: highestPrice || 10000,
       });
-
       return products;
     } catch (error) {
-      set({
-        products_error: error.message,
-        products_loading: false,
-        products_loaded: true,
-      });
+      if (get()._fetchRequestId === requestId) {
+        set({
+          products_error: error.message,
+          products_loading: false,
+          products_loaded: true,
+          products: [],
+        });
+      }
       console.error("Error fetching products:", error);
       return [];
     }
@@ -128,8 +135,6 @@ export const createProductsSlice = (set, get) => ({
   getFilteredProducts: () => {
     const {
       products,
-      categories,
-      selectedCategory,
       searchQuery,
       sort_by,
       min_price,
@@ -138,11 +143,7 @@ export const createProductsSlice = (set, get) => ({
     } = get();
     let filtered = products;
 
-    if (selectedCategory !== "all" && selectedCategory !== null) {
-      filtered = filtered.filter((product) =>
-        matchesSelectedCategory(product, selectedCategory, categories),
-      );
-    }
+    // No client-side category filter — API already returns category-filtered products
 
     if (searchQuery?.trim()) {
       filtered = filtered.filter((product) =>
@@ -196,4 +197,19 @@ export const createProductsSlice = (set, get) => ({
       max_price: 10000,
       filters: {},
     }),
+
+  // Synchronously wipe the current product list and set loading state.
+  // Called before paint when switching categories so stale products never render.
+  resetProducts: (categorySlug = null) => {
+    const requestId = (get()._fetchRequestId || 0) + 1;
+    const normalizedSlug = categorySlug && categorySlug !== 'all' ? String(categorySlug).trim() : null;
+    set({
+      _fetchRequestId: requestId,
+      activeCategorySlug: normalizedSlug,
+      products: [],
+      products_loading: true,
+      products_loaded: false,
+      products_error: null,
+    });
+  },
 });

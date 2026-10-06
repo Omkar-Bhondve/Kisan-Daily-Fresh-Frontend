@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import useStore from "../../store/useStore";
 import WishlistButton from "./WishlistButton";
 import usePincodeCheck from "../../utils/usePincodeCheck";
+import { getProductPath } from "../../utils/productSlug";
 import { FaShoppingCart, FaTimes } from "react-icons/fa";
 
 const getVariantKey = (variant) =>
@@ -56,13 +57,18 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
   const [adding, setAdding] = useState(false);
   const [showAllVariants, setShowAllVariants] = useState(false);
   const [pincode, setPincode] = useState("");
-  const { status: pincodeStatus } = usePincodeCheck(pincode);
+  const defaultPincode = useStore((s) => {
+    const defaultAddress =
+      s.user_addresses?.find((address) => address.is_default) ??
+      s.user_addresses?.[0];
+    return defaultAddress?.pincode || "";
+  });
+  const productId = product?.id ?? product?.product_id;
+  const { status: pincodeStatus, productAvailability } = usePincodeCheck(pincode, productId);
   const variants = React.useMemo(
     () => (Array.isArray(product?.variants) ? product.variants : []),
     [product?.variants]
   );
-
-  const productId = product?.id ?? product?.product_id;
 
   // ── Initialise selectedVariantKey from the cart (if this product is already in cart) ──
   // We look at the cart synchronously during initialisation to pick the right variant key.
@@ -220,7 +226,10 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
   const originalPrice = selectedOriginalPrice.toFixed(2);
   const localizedNames = getLocalizedNames(product);
 
-  const handleCardClick = () => navigate(`/product/${productId}`);
+  const handleCardClick = () => {
+    const productPath = getProductPath(product);
+    if (productPath) navigate(productPath);
+  };
 
   /* ── pincode helpers ── */
   const handlePincodeChange = (e) => {
@@ -233,13 +242,16 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
   const isServiceable    = pincodeStatus === "serviceable";
   const isNotServiceable = pincodeStatus === "not_serviceable" || pincodeStatus === "error";
   const isCheckingPin    = pincodeStatus === "checking";
+  const isOutOfStock     = isServiceable && productAvailability?.product_available === false;
 
   const pinInputBorder = isPincodeComplete
-    ? isServiceable
+    ? isServiceable && !isOutOfStock
       ? "border-[#00a859] text-[#00a859]"
-      : isNotServiceable
-        ? "border-red-500 text-red-500"
-        : "border-gray-300 text-gray-700"
+      : isOutOfStock
+        ? "border-amber-500 text-amber-600"
+        : isNotServiceable
+          ? "border-red-500 text-red-500"
+          : "border-gray-300 text-gray-700"
     : "border-[#00a859] text-[#00a859]";
 
   const handleAddToCart = async (e) => {
@@ -448,7 +460,7 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
               value={pincode}
               onChange={handlePincodeChange}
               onClick={(e) => e.stopPropagation()}
-              placeholder="411028"
+              placeholder={defaultPincode || "Pincode"}
               className={`w-14 rounded border px-1 py-0.5 text-center text-[11px] font-bold outline-none transition-colors shadow-sm ${
                 isCheckingPin ? "border-gray-300 text-gray-400 animate-pulse" : pinInputBorder
               }`}
@@ -469,7 +481,7 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
           {/* Result */}
           {isPincodeComplete && !isCheckingPin && (
             <div className="mt-1">
-              {isServiceable ? (
+              {isServiceable && !isOutOfStock ? (
                 <span className="flex items-center gap-1 text-[10px] font-bold">
                   <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 border-[#00a859] text-[#00a859]">
                     <svg className="h-2.5 w-2.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -478,6 +490,15 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
                   </span>
                   <span className="text-[#00a859]">Hurry!</span>
                   <span className="text-[#f97316]">Limited Stock Available</span>
+                </span>
+              ) : isOutOfStock ? (
+                <span className="flex items-center gap-1 text-[10px] font-bold">
+                  <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 border-amber-500 text-amber-500">
+                    <svg className="h-2.5 w-2.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01" />
+                    </svg>
+                  </span>
+                  <span className="text-amber-600">Out of Stock at Your Location</span>
                 </span>
               ) : isNotServiceable ? (
                 <span className="flex items-center gap-1 text-[10px] font-bold">
@@ -522,7 +543,7 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
           ) : (
             <button
               onClick={handleAddToCart}
-              disabled={adding || product.inStock === false}
+              disabled={adding || product.inStock === false || isOutOfStock}
               className="flex items-center justify-center gap-1 rounded-full border-2 border-[#00a859] bg-white py-1.5 text-xs font-bold text-[#00a859] transition-all hover:bg-[#00a859] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
             >
               {adding ? (
@@ -531,12 +552,12 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
                 </svg>
               ) : <FaShoppingCart className="h-3.5 w-3.5" aria-hidden="true" />}
-              {adding ? "" : "Cart"}
+              {adding ? "" : isOutOfStock ? "Out of Stock" : "Cart"}
             </button>
           )}
           <button
             onClick={handleBuyNow}
-            disabled={adding || product.inStock === false}
+            disabled={adding || product.inStock === false || isOutOfStock}
             className="flex items-center justify-center rounded-full bg-[#00a859] py-1.5 text-xs font-bold text-white shadow-sm transition-all hover:bg-[#00924c] hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
           >
             Buy Now

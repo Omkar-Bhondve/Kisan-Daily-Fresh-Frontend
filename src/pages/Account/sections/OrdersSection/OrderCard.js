@@ -11,9 +11,10 @@ import {
   FaBoxOpen,
   FaChevronRight,
   FaFileInvoice,
+  FaSyncAlt,
 } from "react-icons/fa";
 import { buildAssetUrl } from "../../../../utils/api";
-import { downloadInvoice } from "../../../../utils/invoiceGenerator";
+import { fetchAndDownloadInvoice } from "../../../../utils/invoiceGenerator";
 import {
   STATUS_CONFIG,
   PAYMENT_CONFIG,
@@ -53,6 +54,7 @@ const ProductThumb = ({ src, name }) => {
 const OrderCard = ({ order, onCancel, onRequestReturnItem, onDownloadInvoice }) => {
   const navigate = useNavigate();
   const [showAllItems, setShowAllItems] = useState(false);
+  const [downloadingInvoice, setDownloadingInvoice] = useState(false);
 
   // Field mapping: new API shape (order_status, placed_at, ...) with
   // fallbacks to old shape (status, created_at, ...) so nothing breaks.
@@ -270,6 +272,9 @@ const OrderCard = ({ order, onCancel, onRequestReturnItem, onDownloadInvoice }) 
           <div className="rounded-xl bg-gray-50 px-3 py-2.5">
             <p className="font-bold uppercase tracking-wider text-gray-400">Total</p>
             <p className="mt-0.5 text-sm font-black text-gray-900">{formatRs(totalAmount)}</p>
+            {deliveryFee > 0 && (
+              <p className="mt-0.5 text-[10px] text-gray-400">Delivery: {formatRs(deliveryFee)}</p>
+            )}
           </div>
 
           <div className="rounded-xl bg-gray-50 px-3 py-2.5">
@@ -335,12 +340,6 @@ const OrderCard = ({ order, onCancel, onRequestReturnItem, onDownloadInvoice }) 
           </div>
         )}
 
-        {deliveryFee > 0 && (
-          <p className="mt-1.5 pl-1 text-[10px] text-gray-400">
-            Includes delivery fee of {formatRs(deliveryFee)}
-          </p>
-        )}
-
         {/* ── Delivery Type & Time Slot banner ── */}
         <div
           className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs ${
@@ -391,24 +390,37 @@ const OrderCard = ({ order, onCancel, onRequestReturnItem, onDownloadInvoice }) 
             </button>
           )}
 
-          {rawStatus === "DELIVERED" && (
-            <button
-              type="button"
-              onClick={() => {
+          <button
+            type="button"
+            disabled={downloadingInvoice}
+            onClick={async () => {
+              if (downloadingInvoice) return;
+              const targetOrderId = order.order_id ?? order.id ?? orderId;
+              if (!targetOrderId) {
+                toast.error("Order ID not found for invoice");
+                return;
+              }
+              setDownloadingInvoice(true);
+              try {
                 if (onDownloadInvoice) {
-                  onDownloadInvoice(order);
+                  await onDownloadInvoice(targetOrderId);
                 } else {
-                  toast.success("Downloading invoice...", { duration: 4000 });
-                  downloadInvoice(order);
+                  await fetchAndDownloadInvoice(targetOrderId);
                 }
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 hover:border-emerald-300 active:scale-95"
-              title="Download Tax Invoice"
-            >
+              } finally {
+                setDownloadingInvoice(false);
+              }
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 hover:border-emerald-300 active:scale-95 disabled:opacity-50"
+            title="Download Tax Invoice"
+          >
+            {downloadingInvoice ? (
+              <FaSyncAlt className="h-3.5 w-3.5 animate-spin text-emerald-700" />
+            ) : (
               <FaFileInvoice className="h-3.5 w-3.5 text-emerald-700" />
-              Download Invoice
-            </button>
-          )}
+            )}
+            {downloadingInvoice ? "Fetching..." : "Download Invoice"}
+          </button>
 
           <button
             onClick={() => navigate(`/account/track?orderId=${orderId}`)}

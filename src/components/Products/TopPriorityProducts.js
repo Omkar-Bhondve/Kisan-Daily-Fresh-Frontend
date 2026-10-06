@@ -92,7 +92,7 @@ const TopPriorityProducts = () => {
             >
               {products.map((product) => (
                 <SwiperSlide key={product.product_id} className="!h-auto">
-                  <ProductCard product={product} showLocalizedNames={false} />
+                  <ProductCard product={product} />
                 </SwiperSlide>
               ))}
             </Swiper>

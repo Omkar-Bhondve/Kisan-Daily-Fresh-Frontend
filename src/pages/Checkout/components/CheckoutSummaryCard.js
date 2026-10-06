@@ -1,10 +1,11 @@
 import React from "react";
-import { FaBox, FaTruck } from "react-icons/fa";
+import { FaBox, FaTruck, FaClock } from "react-icons/fa";
 
 const CheckoutSummaryCard = ({
   cartCount = 0,
   deliveryOption = "express",
   deliveryFee = 0,
+  selectedTimeSlot = "",
 }) => {
   const getDeliveryLabel = (opt) => {
     const upper = String(opt || "").toUpperCase();
@@ -15,6 +16,7 @@ const CheckoutSummaryCard = ({
   };
 
   const numFee = Number(deliveryFee ?? 0);
+  const isScheduled = String(deliveryOption || "").toUpperCase() === "SCHEDULED";
 
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -38,6 +40,12 @@ const CheckoutSummaryCard = ({
             <p className="text-xs sm:text-sm font-bold text-[#046a38]">
               {getDeliveryLabel(deliveryOption)}
             </p>
+            {isScheduled && selectedTimeSlot && (
+              <p className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-amber-600">
+                <FaClock className="h-3 w-3 shrink-0" />
+                {selectedTimeSlot}
+              </p>
+            )}
             <p className="text-xs text-gray-500">
               Delivery Charge:{" "}
               <span className="font-semibold text-gray-800">

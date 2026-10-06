@@ -1,6 +1,8 @@
 import React from 'react';
 import { ORDER_STATUSES } from './trackOrderConstants';
+import { fetchAndDownloadInvoice } from '../../utils/invoiceGenerator';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
+import toast from 'react-hot-toast';
 
 const STATUS_COLORS = {
   // Uppercase (API)
@@ -17,6 +19,13 @@ const STATUS_COLORS = {
   shipped:    'bg-cyan-50 text-cyan-700 border-cyan-200',
   delivered:  'bg-green-50 text-green-700 border-green-200',
   cancelled:  'bg-red-50 text-red-700 border-red-200',
+};
+
+const handleDownloadInvoice = async (e, order) => {
+  e.stopPropagation();
+  const orderId = order?.order_id ?? order?.id;
+  if (!orderId) { toast.error('Order ID not available for invoice'); return; }
+  await fetchAndDownloadInvoice(orderId);
 };
 
 const OrderHistoryList = ({ orders, selectedId, onSelect }) => {
@@ -44,11 +53,15 @@ const OrderHistoryList = ({ orders, selectedId, onSelect }) => {
         const displayDate  = order.created_at;
 
         return (
-          <button
+          // Use div so we can place a real <button> inside (nested buttons are invalid HTML)
+          <div
             key={id}
+            role="button"
+            tabIndex={0}
             onClick={() => onSelect(order)}
+            onKeyDown={(e) => e.key === 'Enter' && onSelect(order)}
             className={[
-              'w-full rounded-2xl border-2 p-4 text-left transition-all duration-200',
+              'w-full rounded-2xl border-2 p-4 text-left transition-all duration-200 cursor-pointer',
               isSelected
                 ? 'border-primary-500 bg-primary-50 shadow-lg shadow-primary-600/10'
                 : 'border-gray-100 bg-white hover:border-primary-200 hover:shadow-md',
@@ -81,7 +94,19 @@ const OrderHistoryList = ({ orders, selectedId, onSelect }) => {
                 {order.items.length} item{order.items.length !== 1 ? 's' : ''}
               </p>
             )}
-          </button>
+
+            {/* Download Invoice */}
+            <button
+              type="button"
+              onClick={(e) => handleDownloadInvoice(e, order)}
+              className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-primary-200 bg-white py-1.5 text-[11px] font-bold text-primary-700 transition-all hover:bg-primary-50 hover:border-primary-400 active:scale-95"
+            >
+              <svg className="h-3 w-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3M3 17v3a1 1 0 001 1h16a1 1 0 001-1v-3" />
+              </svg>
+              Download Invoice
+            </button>
+          </div>
         );
       })}
     </div>

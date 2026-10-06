@@ -7,7 +7,7 @@ import RelatedProductsSection from "../../components/Products/RelatedProductsSec
 import { FaLeaf } from "react-icons/fa";
 
 const ProductDetailPage = () => {
-  const { productId } = useParams();
+  const { productSlug } = useParams();
   const navigate = useNavigate();
   const {
     addToCart,
@@ -23,13 +23,13 @@ const ProductDetailPage = () => {
   } = useStore();
 
   useEffect(() => {
-    fetchProductDetail(productId);
+    fetchProductDetail(productSlug);
     // Sync wishlist so the heart icon shows correct state on direct page visit
     if (isAuthenticated && typeof fetchWishlist === "function") {
       fetchWishlist();
     }
     return () => clearProductDetail();
-  }, [productId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [productSlug]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (productDetail_error) {
     return (
@@ -99,7 +99,7 @@ const ProductDetailPage = () => {
 
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <ProductDetailView
-          key={productDetail.product_id ?? productId}
+          key={productDetail.product_id ?? productSlug}
           product={productDetail}
           addToCart={addToCart}
           cart={cart}
@@ -108,7 +108,7 @@ const ProductDetailPage = () => {
           openAuthModal={openAuthModal}
         />
         <RelatedProductsSection
-          productId={productId}
+          productId={productDetail?.product_id ?? productDetail?.id}
           categoryId={productDetail?.category_id}
           categoryName={productDetail?.category_name}
         />

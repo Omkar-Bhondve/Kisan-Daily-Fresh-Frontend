@@ -45,6 +45,7 @@ const extractItems = (data) => {
 const normalizeItem = (item) => ({
   wishlist_id: item.wishlist_id ?? item.id ?? null,
   product_id: item.product_id,
+  product_slug: item.product_slug ?? item.slug ?? item.seo_slug ?? item.url_slug ?? null,
   name: item.product_name ?? item.name ?? "Product",
   image: buildAssetUrl(item.product_image ?? item.image ?? item.image1 ?? null),
   price: parseFloat(item.price ?? 0),

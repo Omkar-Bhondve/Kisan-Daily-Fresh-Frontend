@@ -10,20 +10,22 @@ const CategoryDropdown = ({ categories = [], onCategoryClick }) => {
   const closeTimer = useRef(null);
   const wrapperRef = useRef(null);
 
+  const searchParams = new URLSearchParams(location.search);
+  const urlCategorySlug = searchParams.get("category");
+  const activeSlug = urlCategorySlug || selectedCategory;
+
   // Derive the active category label based on current route and store
   const getCategoryLabel = () => {
     if (!location.pathname.startsWith("/products")) {
       return "Categories";
     }
-    if (!selectedCategory || selectedCategory === "all") {
+    if (!activeSlug || activeSlug === "all") {
       return "Categories";
     }
-    if (selectedCategoryData?.name) {
+    if (selectedCategoryData?.name && (!activeSlug || selectedCategoryData.slug === activeSlug)) {
       return selectedCategoryData.name;
     }
-    const match = categories.find(
-      (c) => String(c.category_id) === String(selectedCategory)
-    );
+    const match = categories.find((c) => c.slug === activeSlug);
     return match ? match.name : "Categories";
   };
 
@@ -121,7 +123,7 @@ const CategoryDropdown = ({ categories = [], onCategoryClick }) => {
                 setIsOpen(false);
               }}
               className={`block w-full px-5 py-3 text-left font-medium transition-colors hover:bg-gradient-to-r hover:from-primary-50 hover:to-green-50 hover:text-primary-700 focus:bg-primary-50 focus:text-primary-700 focus:outline-none ${
-                location.pathname.startsWith("/products") && (!selectedCategory || selectedCategory === "all")
+                location.pathname.startsWith("/products") && (!activeSlug || activeSlug === "all")
                   ? "bg-primary-50 text-primary-700 font-bold"
                   : "text-gray-700"
               }`}
@@ -131,13 +133,13 @@ const CategoryDropdown = ({ categories = [], onCategoryClick }) => {
             {categories.map((category) => {
               const isSelected =
                 location.pathname.startsWith("/products") &&
-                String(selectedCategory) === String(category.category_id);
+                activeSlug === category.slug;
 
               return (
                 <button
                   key={category.category_id}
                   onClick={() => {
-                    onCategoryClick(category.category_id);
+                    onCategoryClick(category.slug);
                     setIsOpen(false);
                   }}
                   className={`block w-full border-b border-gray-50 px-5 py-3 text-left transition-colors last:border-b-0 hover:bg-gradient-to-r hover:from-primary-50 hover:to-green-50 hover:text-primary-700 focus:bg-primary-50 focus:text-primary-700 focus:outline-none ${

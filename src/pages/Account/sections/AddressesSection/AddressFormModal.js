@@ -18,10 +18,8 @@ const AddressFormModal = ({ initial = EMPTY_FORM, loading, onSubmit, onCancel, t
   const { status: pincodeStatus, message: pincodeApiMessage, data: pincodeData } = usePincodeCheck(form.pincode?.trim());
 
   // Derive city/state from API response
-  const pincodeCityState = {
-    city: pincodeData?.city_name || '',
-    state: pincodeData?.state || '',
-  };
+  const pincodeCity = pincodeData?.city_name || '';
+  const pincodeState = pincodeData?.state || '';
 
   useEffect(() => {
     setForm(initial);
@@ -30,12 +28,12 @@ const AddressFormModal = ({ initial = EMPTY_FORM, loading, onSubmit, onCancel, t
   }, [initial]);
 
   useEffect(() => {
-    if (pincodeCityState.city && !touched.city && !touched.state) {
-      setForm((p) => ({ ...p, city: pincodeCityState.city, state: pincodeCityState.state }));
+    if (pincodeCity && !touched.city && !touched.state) {
+      setForm((p) => ({ ...p, city: pincodeCity, state: pincodeState }));
     } else if (!form.pincode || form.pincode.length !== 6) {
-      if (!pincodeCityState.city) setForm((p) => ({ ...p, city: '', state: '' }));
+      if (!pincodeCity) setForm((p) => ({ ...p, city: '', state: '' }));
     }
-  }, [pincodeCityState, form.pincode]);
+  }, [pincodeCity, pincodeState, touched.city, touched.state, form.pincode]);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -99,10 +97,12 @@ const AddressFormModal = ({ initial = EMPTY_FORM, loading, onSubmit, onCancel, t
         : 'border-gray-200 bg-white focus:border-primary-400 focus:ring-primary-100'
     }`;
 
-  const autoFilled = (name) => pincodeCityState[name] && !touched[name];
+  const autoFilled = (name) =>
+    (name === 'city' ? pincodeCity : name === 'state' ? pincodeState : '') &&
+    !touched[name];
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-start sm:pt-[72px] sm:px-4 sm:pb-4">
+    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-start sm:pt-[72px] sm:px-4 sm:pb-4">
       <form
         onSubmit={handleSubmit}
         className="w-full max-w-lg flex flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"

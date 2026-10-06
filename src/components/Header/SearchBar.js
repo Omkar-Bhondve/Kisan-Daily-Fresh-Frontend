@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import useStore from "../../store/useStore";
 import { buildAssetUrl } from "../../utils/api";
 import useBodyScrollLock from "../../utils/useBodyScrollLock";
+import { getProductPath } from "../../utils/productSlug";
 import { FaSearch, FaClock, FaFire } from "react-icons/fa";
 
 const getProductId = (p) => p.product_id ?? p.id;
@@ -269,11 +270,11 @@ const SearchBar = () => {
   }, []);
 
   const handleSelect = (product) => {
-    const id = getProductId(product);
-    if (!id) return;
+    const productPath = getProductPath(product);
+    if (!productPath) return;
     saveSearchHistory(getProductName(product));
     setOpen(false);
-    navigate(`/product/${id}`);
+    navigate(productPath);
     setTimeout(() => clearSearch(), 100);
   };
 

@@ -97,7 +97,7 @@ const OrderConfirmedInfoGrid = ({ order, onDownloadInvoice, onChatSupport }) => 
     }
   };
 
-  const { title: deliveryTitle, Icon: DeliveryIcon, colorClass, badge, badgeClass } =
+  const { title: deliveryTitle, Icon: DeliveryIcon, colorClass } =
     getDeliveryConfig(rawDeliveryType);
 
   return (
@@ -165,7 +165,7 @@ const OrderConfirmedInfoGrid = ({ order, onDownloadInvoice, onChatSupport }) => 
           onClick={onChatSupport}
           className="mt-3 w-full rounded-lg border border-[#046a38] py-1.5 text-xs font-bold text-[#046a38] hover:bg-emerald-50 transition"
         >
-          Chat with Us
+          Contact with Us
         </button>
       </div>
 

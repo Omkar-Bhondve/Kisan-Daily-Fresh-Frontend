@@ -41,7 +41,6 @@ const CartPage = () => {
     selected_address_id,
     setSelectedAddressId: setStoreSelectedAddressId,
     checkCartStock,
-    user,
   } = useStore();
 
   const [deliveryOption, setDeliveryOption] = useState(

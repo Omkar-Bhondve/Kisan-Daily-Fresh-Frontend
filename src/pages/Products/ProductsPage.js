@@ -1,91 +1,102 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import { useSearchParams, useParams } from 'react-router-dom';
 import useStore from '../../store/useStore';
 import CategorySidebar from '../../components/Products/CategorySidebar';
 import ProductCard from '../../components/Products/ProductCard';
 import Loader from '../../components/Loader';
-import { FaSearch } from 'react-icons/fa';
+import { FaSearch, FaLeaf } from 'react-icons/fa';
 
 const ProductsPage = () => {
-  const { categoryId } = useParams();
   const [searchParams] = useSearchParams();
-  const getFilteredProducts = useStore((s) => s.getFilteredProducts);
-  const fetchProducts = useStore((s) => s.fetchProducts);
-  const selectedCategory = useStore((s) => s.selectedCategory);
-  const setSelectedCategory = useStore((s) => s.setSelectedCategory);
-  const setSearchQuery = useStore((s) => s.setSearchQuery);
-  const fetchCategories = useStore((s) => s.fetchCategories);
-  const products_loading = useStore((s) => s.products_loading);
-  const products_loaded = useStore((s) => s.products_loaded);
-  const fetchCart = useStore((s) => s.fetchCart);
+  const { categoryId } = useParams();
 
-  const [sortBy, setSortBy] = useState('default');
-  const [priceRange, setPriceRange] = useState([0, 500]);
-  const [discountFilter, setDiscountFilter] = useState(0);
-  const [visibleCount, setVisibleCount] = useState(12);
-  const [isFetchingMore, setIsFetchingMore] = useState(false);
+  // Store selectors
+  const getFilteredProducts  = useStore((s) => s.getFilteredProducts);
+  const fetchProducts        = useStore((s) => s.fetchProducts);
+  const resetProducts        = useStore((s) => s.resetProducts);
+  const setSelectedCategory  = useStore((s) => s.setSelectedCategory);
+  const setSearchQuery       = useStore((s) => s.setSearchQuery);
+  const fetchCategories      = useStore((s) => s.fetchCategories);
+  const products_loading     = useStore((s) => s.products_loading);
+  const products_loaded      = useStore((s) => s.products_loaded);
+  const activeCategorySlug   = useStore((s) => s.activeCategorySlug);
+  const fetchCart            = useStore((s) => s.fetchCart);
+  const categories           = useStore((s) => s.categories);
+
+  // Local UI state
+  const [sortBy, setSortBy]                     = useState('default');
+  const [priceRange, setPriceRange]             = useState([0, 500]);
+  const [discountFilter, setDiscountFilter]     = useState(0);
+  const [visibleCount, setVisibleCount]         = useState(12);
+  const [isFetchingMore, setIsFetchingMore]     = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const sentinelRef = useRef(null);
-  const queryString = searchParams.toString();
 
+  // ─── Resolve URL params directly ─────────────────────────────────────────────
+  // The URL is the SINGLE source of truth for which category is active.
+  const rawCategoryParam = searchParams.get('category') || categoryId || 'all';
+  const matchedCategory = categories.find(
+    (c) => String(c.category_id) === String(rawCategoryParam) || c.slug === rawCategoryParam
+  );
+  const categorySlug = matchedCategory ? matchedCategory.slug : rawCategoryParam;
+  const targetSlug = categorySlug !== 'all' ? categorySlug : null;
+  const searchQ = searchParams.get('search') ?? searchParams.get('q') ?? '';
+
+  // ─── One-time init ───────────────────────────────────────────────────────────
   useEffect(() => {
     fetchCategories();
-    fetchProducts();
-    if (typeof fetchCart === 'function') {
-      fetchCart();
-    }
-  }, [fetchCategories, fetchProducts, fetchCart]);
+    if (typeof fetchCart === 'function') fetchCart();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Reset sorting dropdown, discount filter, visible count, and scroll to top when category changes
+  // ─── Synchronous pre-paint reset ─────────────────────────────────────────────
+  // useLayoutEffect fires synchronously BEFORE the browser paints on mount or slug change.
+  // Resets store products and marks category loading immediately so stale products never flash.
+  useLayoutEffect(() => {
+    if (typeof resetProducts === 'function') {
+      resetProducts(targetSlug);
+    }
+  }, [targetSlug]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ─── Determine if currently loading ──────────────────────────────────────────
+  // If the store is actively loading, has not loaded yet, or the active category
+  // slug in the store does not match the requested target slug, we are LOADING.
+  // This guarantees NO stale products or "all products" ever flash during transitions.
+  const isSlugMismatch = activeCategorySlug !== targetSlug;
+  const isLoading = products_loading || !products_loaded || isSlugMismatch;
+
+  // ─── Fetch category products ─────────────────────────────────────────────────
   useEffect(() => {
+    // Sync Zustand selectedCategory state
+    setSelectedCategory(categorySlug);
+    setSearchQuery(searchQ);
+
+    // Reset local pagination & filters on every category/search switch
     setSortBy('default');
     setDiscountFilter(0);
     setVisibleCount(12);
+    setPriceRange([0, 500]);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [selectedCategory]);
 
-  // Reset visible count when discount filter or price range changes
+    // Fetch products for this specific category from API
+    fetchProducts(targetSlug);
+  }, [targetSlug, searchQ]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Reset pagination when local filters change
   useEffect(() => {
     setVisibleCount(12);
   }, [discountFilter, priceRange]);
 
-  // Keep URL params as the source of truth for category and text search.
-  useEffect(() => {
-    const params = new URLSearchParams(queryString);
-    const qCategoryId = params.get('category_id');
-    const qSearch = params.get('search') ?? params.get('q') ?? '';
+  // ─── Filtering & sorting ─────────────────────────────────────────────────────
+  // If there is a slug mismatch, force products to empty so stale products never evaluate
+  const products = isSlugMismatch ? [] : getFilteredProducts();
 
-    if (categoryId) {
-      setSelectedCategory(categoryId);
-    } else if (qCategoryId) {
-      setSelectedCategory(qCategoryId);
-    } else {
-      setSelectedCategory('all');
-    }
-
-    setSearchQuery(qSearch);
-    setVisibleCount(12);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [categoryId, queryString, setSelectedCategory, setSearchQuery]);
-
-  const products = getFilteredProducts();
-
-  // Compute discount from the first (default) variant only — matching exactly
-  // what ProductCard shows by default when the card renders. This ensures
-  // "30%+ OFF" only shows products whose displayed badge is 30% or more.
   const getDisplayedDiscount = (p) => {
     const firstVariant = Array.isArray(p.variants) ? p.variants[0] : null;
     const basePrice = Number.parseFloat(p.price ?? 0);
-    const baseOrig = Number.parseFloat(p.originalPrice ?? p.original_price ?? basePrice);
-
-    const selPrice = Number.parseFloat(
-      firstVariant?.discount_price ?? firstVariant?.price ?? basePrice
-    );
-    const selOrig = Number.parseFloat(
-      firstVariant?.original_price ?? firstVariant?.originalPrice ?? baseOrig
-    );
-
+    const baseOrig  = Number.parseFloat(p.originalPrice ?? p.original_price ?? basePrice);
+    const selPrice  = Number.parseFloat(firstVariant?.discount_price ?? firstVariant?.price ?? basePrice);
+    const selOrig   = Number.parseFloat(firstVariant?.original_price ?? firstVariant?.originalPrice ?? baseOrig);
     if (selOrig > selPrice && selOrig > 0) {
       return Math.round(((selOrig - selPrice) / selOrig) * 100);
     }
@@ -100,12 +111,10 @@ const ProductsPage = () => {
   );
 
   const sortedProducts = [...filteredProducts].sort((a, b) => {
-    if (sortBy === 'price-low') return a.price - b.price;
+    if (sortBy === 'price-low')  return a.price - b.price;
     if (sortBy === 'price-high') return b.price - a.price;
-    if (sortBy === 'discount') return b.discount - a.discount;
-    if (sortBy === 'name') return a.name.localeCompare(b.name);
-    // When a discount filter is active and no manual sort is chosen,
-    // auto-sort ascending by discount so results show 10%, 11%, 12%... in order.
+    if (sortBy === 'discount')   return b.discount - a.discount;
+    if (sortBy === 'name')       return (a.name || '').localeCompare(b.name || '');
     if (sortBy === 'default' && discountFilter > 0) {
       return getDisplayedDiscount(a) - getDisplayedDiscount(b);
     }
@@ -115,11 +124,16 @@ const ProductsPage = () => {
   const visibleProducts = sortedProducts.slice(0, visibleCount);
   const hasMore = visibleCount < sortedProducts.length;
 
-  // Infinite scroll: load next batch when sentinel enters the viewport
+  // Find the current category display name for the UI
+  const activeCategoryName =
+    categorySlug === 'all'
+      ? 'All Products'
+      : (matchedCategory?.name || categories.find(c => c.slug === categorySlug)?.name || categorySlug);
+
+  // ─── Infinite scroll ─────────────────────────────────────────────────────────
   const handleLoadMore = useCallback(() => {
     if (isFetchingMore || !hasMore) return;
     setIsFetchingMore(true);
-    // Small delay to show spinner naturally, then increase count
     setTimeout(() => {
       setVisibleCount(prev => prev + 12);
       setIsFetchingMore(false);
@@ -129,20 +143,15 @@ const ProductsPage = () => {
   useEffect(() => {
     const sentinel = sentinelRef.current;
     if (!sentinel) return;
-
     const observer = new IntersectionObserver(
-      entries => {
-        if (entries[0].isIntersecting) {
-          handleLoadMore();
-        }
-      },
+      entries => { if (entries[0].isIntersecting) handleLoadMore(); },
       { rootMargin: '100px', threshold: 0 }
     );
-
     observer.observe(sentinel);
     return () => observer.disconnect();
   }, [handleLoadMore]);
 
+  // ─── Render ──────────────────────────────────────────────────────────────────
   return (
     <div className="bg-white min-h-screen">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
@@ -172,7 +181,11 @@ const ProductsPage = () => {
             </select>
           </div>
           <div className="mt-3 flex items-center justify-between text-xs text-gray-500">
-            <span>Showing {visibleProducts.length} of {sortedProducts.length} products</span>
+            <span>
+              {isLoading
+                ? 'Loading…'
+                : `Showing ${visibleProducts.length} of ${sortedProducts.length} products`}
+            </span>
             <span>Up to Rs {priceRange[1]}</span>
           </div>
         </div>
@@ -191,6 +204,7 @@ const ProductsPage = () => {
         )}
 
         <div className="flex flex-col gap-8 lg:flex-row">
+          {/* Sidebar */}
           <aside className="hidden lg:block lg:w-1/4">
             <CategorySidebar
               priceRange={priceRange}
@@ -200,12 +214,20 @@ const ProductsPage = () => {
             />
           </aside>
 
+          {/* Main content */}
           <main className="lg:w-3/4">
             {/* Desktop sort bar */}
             <div className="mb-6 hidden rounded-xl bg-white p-4 shadow-sm sm:block">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <div className="text-sm text-gray-600">
-                  Showing {visibleProducts.length} of {sortedProducts.length} products
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-widest text-[#2E7B52]">
+                    {activeCategoryName}
+                  </p>
+                  <p className="text-sm text-gray-500 mt-0.5">
+                    {isLoading
+                      ? 'Loading products…'
+                      : `${sortedProducts.length} product${sortedProducts.length !== 1 ? 's' : ''} found`}
+                  </p>
                 </div>
                 <select
                   value={sortBy}
@@ -221,18 +243,39 @@ const ProductsPage = () => {
               </div>
             </div>
 
-            {products_loading || !products_loaded ? (
+            {/* ── Loading state ── */}
+            {isLoading ? (
               <div className="rounded-2xl bg-white shadow-sm">
-                <Loader label="Loading products" sublabel="Fetching fresh inventory and prices." />
+                <Loader
+                  label="Loading products"
+                  sublabel={`Fetching products${categorySlug !== 'all' ? ` for "${activeCategoryName}"` : ''}…`}
+                />
               </div>
-            ) : visibleProducts.length === 0 ? (
-              <div className="bg-white rounded-xl shadow-sm p-12 text-center">
-                <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-primary-50 text-primary-500">
-                  <FaSearch className="h-8 w-8" aria-hidden="true" />
+
+            /* ── Empty state ── */
+            ) : sortedProducts.length === 0 ? (
+              <div className="bg-white rounded-2xl shadow-sm p-12 text-center">
+                <div className="mx-auto mb-5 flex h-24 w-24 items-center justify-center rounded-full bg-green-50">
+                  <FaLeaf className="h-10 w-10 text-[#2E7B52] opacity-50" aria-hidden="true" />
                 </div>
-                <h3 className="text-2xl font-semibold text-gray-900 mb-2">No products found</h3>
-                <p className="text-gray-600">Try adjusting your filters</p>
+                <h3 className="text-xl font-bold text-gray-800 mb-2">No products found</h3>
+                <p className="text-gray-500 text-sm max-w-xs mx-auto">
+                  {categorySlug !== 'all'
+                    ? `There are no products available in "${activeCategoryName}" right now.`
+                    : 'No products match your current filters. Try adjusting them.'}
+                </p>
+                {(discountFilter > 0 || priceRange[1] < 500) && (
+                  <button
+                    onClick={() => { setDiscountFilter(0); setPriceRange([0, 500]); }}
+                    className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#2E7B52] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#245d3f] transition-colors"
+                  >
+                    <FaSearch className="h-3.5 w-3.5" />
+                    Clear Filters
+                  </button>
+                )}
               </div>
+
+            /* ── Products grid ── */
             ) : (
               <>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
@@ -241,10 +284,9 @@ const ProductsPage = () => {
                   ))}
                 </div>
 
-                {/* Infinite scroll sentinel — always rendered when there are more products */}
+                {/* Infinite scroll sentinel */}
                 {hasMore && (
                   <div ref={sentinelRef} className="mt-10 flex flex-col items-center gap-3 py-8">
-                    {/* Animated spinner */}
                     <div className="relative flex items-center justify-center">
                       <div className="h-10 w-10 rounded-full border-4 border-gray-100 border-t-green-500 animate-spin" />
                     </div>
@@ -253,17 +295,6 @@ const ProductsPage = () => {
                     </p>
                   </div>
                 )}
-
-                {/* End of results message */}
-                {/* {!hasMore && sortedProducts.length > 0 && (
-                  <div className="mt-10 flex flex-col items-center gap-2 py-8">
-                    <div className="h-px w-24 bg-gradient-to-r from-transparent via-gray-300 to-transparent" />
-                    <p className="text-sm text-gray-400">
-                      All {sortedProducts.length} products loaded
-                    </p>
-                    <div className="h-px w-24 bg-gradient-to-r from-transparent via-gray-300 to-transparent" />
-                  </div>
-                )} */}
               </>
             )}
           </main>

@@ -68,7 +68,6 @@ const OrderTimeline = ({ status, tracking, trackingError }) => {
 
   // Active = last done step, or first step if nothing done
   const lastDoneIdx = stepStatuses.reduce((acc, s, i) => (s.done ? i : acc), -1);
-  const activeIdx   = lastDoneIdx >= 0 ? lastDoneIdx : 0;
 
   /* ── Cancelled ── */
   if (isCancelled) {
@@ -212,7 +211,6 @@ const OrderTimeline = ({ status, tracking, trackingError }) => {
       <div className="relative">
         {stepStatuses.map((step, idx) => {
           const isDone    = step.done;
-          const isActive  = !isDone && idx === activeIdx + 1; // next pending after last done
           const isFirst   = idx === 0;
           // For first step: always "done" if placed
           const effectiveDone = isDone || (isFirst && !!timeline.order_placed_at);

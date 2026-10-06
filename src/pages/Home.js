@@ -52,7 +52,6 @@ const Reveal = ({ children, delay = 0 }) => {
 const Home = () => {
   const {
     fetchCategories,
-    fetchProducts,
     fetchWishlist,
     isAuthenticated,
     setSelectedCategory,
@@ -64,7 +63,6 @@ const Home = () => {
     setSelectedCategory("all");
     if (setSelectedCategoryData) setSelectedCategoryData(null);
     fetchCategories();
-    fetchProducts();
     // sync wishlist for logged-in users on every home-page load
     if (isAuthenticated && typeof fetchWishlist === "function") {
       fetchWishlist();

@@ -47,11 +47,16 @@ const ProductDetailView = ({
   const [pincode, setPincode] = useState("");
   const [accordionOpen, setAccordionOpen] = useState(false);
 
-  const { status: pincodeStatus } = usePincodeCheck(pincode);
+  const productId = product.product_id ?? product.id;
+
+  const { status: pincodeStatus, productAvailability } = usePincodeCheck(pincode, productId);
+
+  // Out of stock at this pincode (delivery available but product not)
+  const isOutOfStock =
+    pincodeStatus === "serviceable" &&
+    productAvailability?.product_available === false;
 
   const images = product.images || [];
-
-  const productId = product.product_id ?? product.id;
 
   // Track whether the initial cart→variant sync has already been done.
   // After it fires once, cart changes should NOT override the user's manual selection.
@@ -346,6 +351,7 @@ const ProductDetailView = ({
 
                 <PincodeChecker
                   initialPincode={pincode}
+                  productId={productId}
                   onPincodeChange={({ pincode: newPin }) => setPincode(newPin)}
                 />
               </div>
@@ -362,55 +368,39 @@ const ProductDetailView = ({
                 </div>
                 <div className="mt-3 flex items-center gap-2">
                   {pincodeStatus === "not_serviceable" || pincodeStatus === "error" ? (
-                    /* Not serviceable — Coming Soon */
                     <>
                       <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 border-amber-500 text-amber-500">
-                        <svg
-                          className="h-3.5 w-3.5 stroke-[3]"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="M12 8v4m0 4h.01"
-                          />
+                        <svg className="h-3.5 w-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01" />
                         </svg>
                       </div>
                       <div className="leading-tight text-left">
-                        <div className="text-xs font-bold text-amber-600 sm:text-sm">
-                          Coming Soon to Your Area!
-                        </div>
-                        <div className="text-xs font-medium text-gray-500 sm:text-sm">
-                          We're expanding delivery — stay tuned
-                        </div>
+                        <div className="text-xs font-bold text-amber-600 sm:text-sm">Coming Soon to Your Area!</div>
+                        <div className="text-xs font-medium text-gray-500 sm:text-sm">We're expanding delivery — stay tuned</div>
+                      </div>
+                    </>
+                  ) : isOutOfStock ? (
+                    <>
+                      <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 border-amber-500 text-amber-500">
+                        <svg className="h-3.5 w-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01" />
+                        </svg>
+                      </div>
+                      <div className="leading-tight text-left">
+                        <div className="text-xs font-bold text-amber-600 sm:text-sm">Out of Stock</div>
+                        <div className="text-xs font-medium text-gray-500 sm:text-sm">Currently unavailable at your location</div>
                       </div>
                     </>
                   ) : (
-                    /* Serviceable or no pincode entered — Hurry */
                     <>
                       <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 border-[#ea580c] text-[#ea580c]">
-                        <svg
-                          className="h-3.5 w-3.5 stroke-[3]"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="M5 13l4 4L19 7"
-                          />
+                        <svg className="h-3.5 w-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                         </svg>
                       </div>
                       <div className="leading-tight text-left">
-                        <div className="text-xs font-bold text-[#00a859] sm:text-sm">
-                          Hurry!
-                        </div>
-                        <div className="text-xs font-bold text-[#ea580c] sm:text-sm">
-                          Limited Stock Available
-                        </div>
+                        <div className="text-xs font-bold text-[#00a859] sm:text-sm">Hurry!</div>
+                        <div className="text-xs font-bold text-[#ea580c] sm:text-sm">Limited Stock Available</div>
                       </div>
                     </>
                   )}
@@ -550,11 +540,11 @@ const ProductDetailView = ({
               <button
                 type="button"
                 onClick={handleAddToCart}
-                disabled={!selectedVariant || cartLoading || addingToCart}
+                disabled={!selectedVariant || cartLoading || addingToCart || isOutOfStock}
                 className="flex items-center gap-2 rounded-2xl border-2 border-[#00a859] bg-white px-6 py-2.5 text-base font-bold text-[#00a859] shadow-sm transition-all hover:bg-[#00a859] hover:text-white disabled:cursor-not-allowed disabled:opacity-50 sm:py-3.5 sm:text-lg"
               >
                 <FaShoppingCart className="h-4 w-4" />
-                Add to Cart
+                {isOutOfStock ? "Out of Stock" : "Add to Cart"}
               </button>
             )}
 
@@ -562,7 +552,7 @@ const ProductDetailView = ({
             <button
               type="button"
               onClick={handleBuyNow}
-              disabled={!selectedVariant || cartLoading}
+              disabled={!selectedVariant || cartLoading || isOutOfStock}
               className="flex min-w-[130px] items-center justify-center rounded-2xl bg-[#00a859] px-8 py-2.5 text-base font-bold text-white shadow-sm transition-all hover:bg-[#00924c] disabled:cursor-not-allowed disabled:opacity-50 sm:min-w-[150px] sm:py-3.5 sm:text-lg"
             >
               Buy Now

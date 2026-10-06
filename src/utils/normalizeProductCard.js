@@ -11,7 +11,15 @@ export const normalizeProductCard = (product) => {
     id: product.product_id ?? product.id,
     product_id: product.product_id ?? product.id,
     name: product.name ?? product.product_name ?? 'Product',
-    image: buildAssetUrl(product.image ?? product.image1 ?? product.product_image ?? null),
+    image: buildAssetUrl(
+      product.image ??
+      product.image_url ??
+      product.product_image ??
+      product.primary_image ??
+      product.image1 ??
+      product.gallery_images?.[0] ??
+      null
+    ),
     category: product.category_name ?? product.category ?? '',
     price: safePrice,
     originalPrice: safeOriginalPrice,

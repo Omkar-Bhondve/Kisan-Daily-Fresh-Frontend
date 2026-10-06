@@ -21,7 +21,7 @@ const NAV_ITEMS = [
   { label: "My Orders", path: "orders", icon: ShoppingBagOutlinedIcon },
   { label: "Returns & Refunds", path: "returns", icon: UndoOutlinedIcon },
   { label: "Track Order", path: "track", icon: LocalShippingOutlinedIcon },
-  { label: "My List", path: "wishlist", icon: FavoriteBorderIcon },
+  { label: "My Wishlist", path: "wishlist", icon: FavoriteBorderIcon },
   { label: "Wallet", path: "wallet", icon: AccountBalanceWalletOutlinedIcon },
   {
     label: "Subscriptions",

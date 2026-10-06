@@ -40,7 +40,6 @@ const OrderSummary = ({ cart, cartMeta = {}, selectedDelivery = null, onDelivery
     tax_amount             = 0,
     delivery_fee           = 0,
     delivery_options       = [],
-    total_amount           = 0,
     total_items            = 0,
     total_quantity         = 0,
     free_delivery_min_amount        = 0,

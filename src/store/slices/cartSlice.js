@@ -352,10 +352,6 @@ export const createCartSlice = (set, get) => ({
 
   // ── GET /api/v1/customer/cart ──
   fetchCart: async (pincode = null, deliveryType = null) => {
-    if (!get().products?.length && typeof get().fetchProducts === 'function') {
-      get().fetchProducts().catch(() => {});
-    }
-
     set({ cart_loading: true, cart_error: null });
     try {
       const params = new URLSearchParams();
@@ -424,12 +420,7 @@ export const createCartSlice = (set, get) => ({
     let { product_variant_id } = getVariantIds(source);
 
     // If variant is missing (e.g. added from Related Products), resolve default variant from store catalog
-    let knownProducts = get().products || [];
-    if ((!selectedVariant || !product_variant_id) && !knownProducts.length && typeof get().fetchProducts === 'function') {
-      try {
-        knownProducts = await get().fetchProducts();
-      } catch {}
-    }
+    const knownProducts = get().products || [];
     const catalogProduct = knownProducts.find((p) =>
       String(p.id) === String(product_id) || String(p.product_id) === String(product_id)
     );
@@ -776,3 +767,4 @@ export const createCartSlice = (set, get) => ({
     return json;
   },
 });
+

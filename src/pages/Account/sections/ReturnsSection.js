@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import useStore from "../../../store/useStore";
 import {
@@ -58,25 +58,6 @@ const formatDate = (iso) => {
 };
 
 const formatRs = (val) => `₹${parseFloat(val ?? 0).toFixed(2)}`;
-
-/* ── Product Thumb ── */
-const ReturnItemThumb = ({ src, name }) => {
-  const [failed, setFailed] = useState(false);
-  return (
-    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gray-50 border border-gray-100">
-      {src && !failed ? (
-        <img
-          src={src}
-          alt={name}
-          className="h-full w-full object-cover"
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        <FaBoxOpen className="h-5 w-5 text-gray-300" />
-      )}
-    </div>
-  );
-};
 
 /* ── Return Card ── */
 const ReturnCard = ({ item }) => {

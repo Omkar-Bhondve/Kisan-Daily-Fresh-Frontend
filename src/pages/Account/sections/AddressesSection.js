@@ -68,12 +68,16 @@ const AddressesSection = () => {
           <h1 className="text-xl font-extrabold text-gray-900">My Addresses</h1>
           <p className="mt-0.5 text-sm text-gray-400">Manage your saved delivery locations</p>
         </div>
-        <button
-          onClick={() => setMode('add')}
-          className="flex items-center gap-2 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-primary-600/25 transition hover:bg-primary-700 active:scale-95"
-        >
-          <AddOutlinedIcon style={{ fontSize: 16 }} /> Add New
-        </button>
+        {/* Only show the top-right button when addresses already exist;
+             the empty-state card has its own 'Add Address' button */}
+        {user_addresses.length > 0 && (
+          <button
+            onClick={() => setMode('add')}
+            className="flex items-center gap-2 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-primary-600/25 transition hover:bg-primary-700 active:scale-95"
+          >
+            <AddOutlinedIcon style={{ fontSize: 16 }} /> Add New
+          </button>
+        )}
       </div>
 
       {/* Loading */}

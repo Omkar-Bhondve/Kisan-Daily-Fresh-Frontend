@@ -4,11 +4,19 @@ import { useNavigate } from 'react-router-dom';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import WestOutlinedIcon from '@mui/icons-material/WestOutlined';
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
-
+import AccessTimeOutlinedIcon from '@mui/icons-material/AccessTimeOutlined';
 import useStore from '../../store/useStore';
 import OrderHistoryList from './OrderHistoryList';
 import OrderDetailCard from './OrderDetailCard';
 import OrderTimeline from './OrderTimeline';
+
+const fmtDateTime = (iso) => {
+  if (!iso) return null;
+  return new Date(iso).toLocaleString('en-IN', {
+    day: '2-digit', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit',
+  });
+};
 
 const TrackOrderPage = () => {
   const navigate = useNavigate();
@@ -72,11 +80,20 @@ const TrackOrderPage = () => {
     setCancelling(true);
     try {
       await cancelOrder(orderId, 'Cancelled by customer');
-      setSelectedOrder((prev) =>
-        String(prev?.order_id ?? prev?.id) === String(orderId)
-          ? { ...prev, status: 'CANCELLED', order_status: 'CANCELLED' }
-          : prev
-      );
+      setSelectedOrder((prev) => {
+        if (String(prev?.order_id ?? prev?.id) !== String(orderId)) return prev;
+        return {
+          ...prev,
+          status: 'CANCELLED',
+          order_status: 'CANCELLED',
+          // Explicitly keep financial fields unchanged
+          total:        prev.total        ?? prev.total_amount ?? 0,
+          total_amount: prev.total_amount ?? prev.total        ?? 0,
+          subtotal:     prev.subtotal     ?? 0,
+          delivery_fee: prev.delivery_fee ?? 0,
+          tax_amount:   prev.tax_amount   ?? 0,
+        };
+      });
       if (orderId) fetchOrderTracking(orderId);
     } finally {
       setCancelling(false);
@@ -195,11 +212,25 @@ const TrackOrderPage = () => {
 
                     {/* Tracking error – fall back to order status */}
                     {!tracking_loading && (
-                      <OrderTimeline
-                        status={selectedOrder.status}
-                        tracking={order_tracking}
-                        trackingError={tracking_error}
-                      />
+                      <>
+                        {/* Order Placed At — from tracking API */}
+                        {order_tracking?.timeline?.order_placed_at && (
+                          <div className="mb-5 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+                              <AccessTimeOutlinedIcon style={{ fontSize: 14 }} />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-600">Order Placed At</p>
+                              <p className="text-xs font-extrabold text-emerald-900">{fmtDateTime(order_tracking.timeline.order_placed_at)}</p>
+                            </div>
+                          </div>
+                        )}
+                        <OrderTimeline
+                          status={selectedOrder.status}
+                          tracking={order_tracking}
+                          trackingError={tracking_error}
+                        />
+                      </>
                     )}
                   </div>
                 </>

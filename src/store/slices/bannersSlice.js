@@ -26,7 +26,6 @@ const normalizeBanner = (b) => ({
 
 // Convert mock data to match the expected banner format
 const getMockBanners = () => {
-  const colors = ['from-green-500 via-green-600 to-green-700', 'from-orange-500 via-orange-600 to-orange-700', 'from-blue-500 via-blue-600 to-blue-700'];
   return mockBannersData.map((b, i) => ({
     id: b.id,
     image: '',

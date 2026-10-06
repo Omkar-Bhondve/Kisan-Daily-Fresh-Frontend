@@ -1,4 +1,4 @@
-﻿import { FaClock, FaCheckCircle, FaSyncAlt, FaTruck, FaTimesCircle } from "react-icons/fa";
+import { FaClock, FaCheckCircle, FaSyncAlt, FaTruck, FaTimesCircle } from "react-icons/fa";
 import {
   FaMoneyBillWave,
   FaCreditCard,

@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react";
-import CheckoutField from "../CheckoutField";
 import useStore from "../../../store/useStore";
 import toast from "react-hot-toast";
 import usePincodeCheck from "../../../utils/usePincodeCheck";
@@ -30,7 +29,6 @@ const AddressStep = ({ form, onChange, onNext, onAddressSelect }) => {
   const [selectedId, setSelectedId] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [editingAddr, setEditingAddr] = useState(null);
-  const [showOtherAddresses, setShowOtherAddresses] = useState(false);
 
   // Separate default and other addresses
   // Prefer is_default flag, fallback to first address
@@ -277,7 +275,6 @@ const AddressStep = ({ form, onChange, onNext, onAddressSelect }) => {
           type="button"
           onClick={() => {
             setShowForm(true);
-            setShowOtherAddresses(false);
             setSelectedId(null);
           }}
           className="mb-6 flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed py-3 text-sm font-bold transition-all

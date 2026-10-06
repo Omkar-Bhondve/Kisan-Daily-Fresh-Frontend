@@ -2,6 +2,7 @@ import React, { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import useStore from "../../../store/useStore";
+import { getProductPath } from "../../../utils/productSlug";
 import Loader from "../../../components/Loader";
 import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
 import ShoppingCartOutlinedIcon from "@mui/icons-material/ShoppingCartOutlined";
@@ -69,7 +70,7 @@ const WishlistSection = () => {
     return (
       <div>
         <div className="mb-5 border-b border-gray-200 pb-4">
-          <h1 className="text-lg font-semibold text-gray-900">My List</h1>
+          <h1 className="text-lg font-semibold text-gray-900">My Wishlist</h1>
           <p className="mt-1 text-sm text-gray-500">
             Sign in to view saved products.
           </p>
@@ -144,7 +145,10 @@ const WishlistSection = () => {
                 className="flex gap-3 rounded-2xl border border-gray-100 bg-white p-3 relative shadow-sm transition hover:shadow-md sm:gap-3.5 sm:p-3.5"
               >
                 <button
-                  onClick={() => navigate(`/product/${item.product_id}`)}
+                  onClick={() => {
+                    const productPath = getProductPath(item);
+                    if (productPath) navigate(productPath);
+                  }}
                   className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-gray-100 bg-gray-50/80 relative p-1 sm:h-24 sm:w-24"
                 >
                   {item.image ? (
@@ -172,7 +176,10 @@ const WishlistSection = () => {
                     )}
                   </div>
                   <button
-                    onClick={() => navigate(`/product/${item.product_id}`)}
+                    onClick={() => {
+                      const productPath = getProductPath(item);
+                      if (productPath) navigate(productPath);
+                    }}
                     className="mt-1 block max-w-full break-words text-left text-sm font-semibold text-gray-900 hover:text-primary-700"
                   >
                     {item.name}

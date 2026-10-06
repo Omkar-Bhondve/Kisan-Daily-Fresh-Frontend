@@ -87,16 +87,18 @@ const Header = () => {
     go("/");
   };
 
-  const handleCategoryClick = (id) => {
-    if (id === "all" || !id) {
-      setSelectedCategory("all");
-      if (setSelectedCategoryData) setSelectedCategoryData(null);
+  const handleCategoryClick = (slug) => {
+    if (setSearchQuery) setSearchQuery("");
+    const targetSlug = slug || "all";
+    setSelectedCategory(targetSlug);
+    if (setSelectedCategoryData) {
+      const catData = categories.find((c) => c.slug === targetSlug);
+      setSelectedCategoryData(catData || null);
+    }
+    if (targetSlug === "all") {
       go("/products");
     } else {
-      setSelectedCategory(id);
-      const catData = categories.find((c) => String(c.category_id) === String(id));
-      if (setSelectedCategoryData) setSelectedCategoryData(catData || null);
-      go(`/products/${id}`);
+      go(`/products?category=${targetSlug}`);
     }
   };
 
@@ -325,7 +327,7 @@ const Header = () => {
                     {categories.map((cat) => (
                       <button
                         key={cat.category_id}
-                        onClick={() => handleCategoryClick(cat.category_id)}
+                        onClick={() => handleCategoryClick(cat.slug)}
                         className="flex items-center gap-2 rounded-xl border border-gray-100 bg-gray-50 px-3 py-2 text-left text-xs font-semibold text-gray-700 transition hover:border-primary-200 hover:bg-primary-50 hover:text-primary-700"
                       >
                         {cat.image ? (

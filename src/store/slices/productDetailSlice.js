@@ -1,4 +1,5 @@
 import { buildApiUrl, buildAssetUrl } from '../../utils/api';
+import { getProductSlug } from '../../utils/productSlug';
 
 const productDetailCache = new Map();
 
@@ -48,18 +49,20 @@ export const createProductDetailSlice = (set, get) => ({
   productDetail_loading: false,
   productDetail_error: null,
 
-  fetchProductDetail: async (productId) => {
-    if (!productId) return;
-    const strId = String(productId);
+  fetchProductDetail: async (productIdentifier) => {
+    if (!productIdentifier) return;
+    const lookupKey = String(productIdentifier);
 
     // 1. Instant Cache Check
-    if (productDetailCache.has(strId)) {
-      const cached = productDetailCache.get(strId);
+    if (productDetailCache.has(lookupKey)) {
+      const cached = productDetailCache.get(lookupKey);
       set({ productDetail: cached, productDetail_loading: false, productDetail_error: null });
     } else {
       // 2. Instant Store Products Check (render immediately without blocking spinner)
       const existingInStore = get().products?.find(
-        (p) => String(p.id ?? p.product_id) === strId
+        (p) =>
+          String(p.id ?? p.product_id) === lookupKey ||
+          getProductSlug(p) === lookupKey
       );
       if (existingInStore) {
         const initialNormalized = normalizeProductDetail(existingInStore);
@@ -71,13 +74,15 @@ export const createProductDetailSlice = (set, get) => ({
 
     // 3. Fast Fetch & Cache in Background
     try {
-      const res = await fetch(buildApiUrl(`/api/v1/customer/product-details/${productId}`));
+      const res = await fetch(
+        buildApiUrl(`/api/v1/customer/product-details/${encodeURIComponent(lookupKey)}`)
+      );
       if (!res.ok) throw new Error('Failed to fetch product details');
       const json = await res.json();
       if (!json.success) throw new Error(json.message || 'Failed to fetch product details');
 
       const normalized = normalizeProductDetail(json.data);
-      productDetailCache.set(strId, normalized);
+      productDetailCache.set(lookupKey, normalized);
       set({ productDetail: normalized, productDetail_loading: false, productDetail_error: null });
     } catch (err) {
       if (!get().productDetail) {

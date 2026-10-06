@@ -26,7 +26,7 @@ const MENU_ITEMS = [
     Icon: LocalShippingOutlinedIcon,
     path: "/account/track",
   },
-  { label: "My List", Icon: FavoriteBorderIcon, path: "/account/wishlist" },
+  { label: "My Wishlist", Icon: FavoriteBorderIcon, path: "/account/wishlist" },
   {
     label: "Wallet",
     Icon: AccountBalanceWalletOutlinedIcon,
