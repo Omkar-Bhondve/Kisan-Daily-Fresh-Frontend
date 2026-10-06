@@ -4,6 +4,7 @@ import LocalShippingOutlinedIcon from "@mui/icons-material/LocalShippingOutlined
 import { FaSpinner } from "react-icons/fa";
 import ModalShell from "./ModalShell";
 import StatusPill from "./StatusPill";
+import { getOrderStatusLabel } from "../../../TrackOrder/trackOrderConstants";
 import {
   PLAN_TYPES,
   DEFAULT_FREQUENCIES,
@@ -239,7 +240,7 @@ const DetailModal = ({
                   </div>
                   {(delivery.payment_status || delivery.total_amount) && (
                     <div className="mt-2 flex flex-wrap gap-2 text-xs font-bold text-gray-500">
-                      {delivery.order_status && <span>{delivery.order_status}</span>}
+                      {delivery.order_status && <span>{getOrderStatusLabel(delivery.order_status)}</span>}
                       {delivery.payment_status && (
                         <span>{delivery.payment_status}</span>
                       )}

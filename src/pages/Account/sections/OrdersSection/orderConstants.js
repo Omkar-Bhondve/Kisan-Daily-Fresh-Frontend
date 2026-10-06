@@ -33,12 +33,12 @@ export const formatRs = (val) => {
 
 export const STATUS_CONFIG = {
   PENDING: {
-    label: "Pending",
-    bg: "bg-amber-50",
-    text: "text-amber-700",
-    border: "border-amber-200",
-    dot: "bg-amber-400",
-    accentBar: "bg-amber-400",
+    label: "Order Placed",
+    bg: "bg-emerald-50",
+    text: "text-emerald-700",
+    border: "border-emerald-200",
+    dot: "bg-emerald-400",
+    accentBar: "bg-emerald-400",
     Icon: FaClock,
   },
   CONFIRMED: {
@@ -48,6 +48,15 @@ export const STATUS_CONFIG = {
     border: "border-blue-200",
     dot: "bg-blue-400",
     accentBar: "bg-blue-400",
+    Icon: FaCheckCircle,
+  },
+  ACCEPTED: {
+    label: "Accepted",
+    bg: "bg-emerald-50",
+    text: "text-emerald-700",
+    border: "border-emerald-200",
+    dot: "bg-emerald-400",
+    accentBar: "bg-emerald-400",
     Icon: FaCheckCircle,
   },
   PROCESSING: {

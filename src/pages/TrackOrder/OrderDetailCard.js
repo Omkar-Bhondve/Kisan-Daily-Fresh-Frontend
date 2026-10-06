@@ -11,14 +11,14 @@ import PaymentOutlinedIcon from '@mui/icons-material/PaymentOutlined';
 import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
 
 const STATUS_COLORS = {
-  PENDING:    'bg-amber-100 text-amber-700',
+  PENDING:    'bg-emerald-100 text-emerald-700',
   CONFIRMED:  'bg-blue-100 text-blue-700',
   PROCESSING: 'bg-purple-100 text-purple-700',
   SHIPPED:    'bg-cyan-100 text-cyan-700',
   DELIVERED:  'bg-green-100 text-green-700',
   CANCELLED:  'bg-red-100 text-red-700',
   // Lowercase aliases
-  pending:    'bg-amber-100 text-amber-700',
+  pending:    'bg-emerald-100 text-emerald-700',
   confirmed:  'bg-blue-100 text-blue-700',
   processing: 'bg-purple-100 text-purple-700',
   shipped:    'bg-cyan-100 text-cyan-700',

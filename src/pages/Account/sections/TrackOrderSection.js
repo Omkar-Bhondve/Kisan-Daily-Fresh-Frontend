@@ -46,13 +46,15 @@ const formatDate = (value) => {
 };
 
 const STATUS_COLORS = {
-  PENDING:    "bg-amber-50 text-amber-700",
+  PENDING:    "bg-emerald-50 text-emerald-700",
+  ACCEPTED:   "bg-emerald-50 text-emerald-700",
   CONFIRMED:  "bg-blue-50 text-blue-700",
   PROCESSING: "bg-purple-50 text-purple-700",
   SHIPPED:    "bg-cyan-50 text-cyan-700",
   DELIVERED:  "bg-green-50 text-green-700",
   CANCELLED:  "bg-red-50 text-red-700",
-  pending:    "bg-amber-50 text-amber-700",
+  pending:    "bg-emerald-50 text-emerald-700",
+  accepted:   "bg-emerald-50 text-emerald-700",
   confirmed:  "bg-blue-50 text-blue-700",
   processing: "bg-purple-50 text-purple-700",
   shipped:    "bg-cyan-50 text-cyan-700",
@@ -220,8 +222,9 @@ const TrackOrderSection = () => {
               {orders.map((order) => {
                 const id = order.order_id ?? order.id;
                 const isSelected = id === (selectedOrder?.order_id ?? selectedOrder?.id);
-                const statusLabel = ORDER_STATUSES[order.status]?.label ?? order.status;
-                const statusColor = STATUS_COLORS[order.status] ?? "bg-gray-100 text-gray-700";
+                const orderStatus = order.order_status ?? order.status;
+                const statusLabel = ORDER_STATUSES[orderStatus]?.label ?? orderStatus;
+                const statusColor = STATUS_COLORS[orderStatus] ?? "bg-gray-100 text-gray-700";
                 return (
                   <button
                     key={id}
@@ -272,8 +275,8 @@ const TrackOrderSection = () => {
                       </p>
                     </div>
                     <div className="flex flex-col items-start gap-1.5 sm:items-end">
-                      <span className={`w-fit rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_COLORS[selectedOrder.status] ?? "bg-gray-100 text-gray-700"}`}>
-                        {ORDER_STATUSES[selectedOrder.status]?.label ?? selectedOrder.status}
+                      <span className={`w-fit rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_COLORS[selectedOrder.order_status ?? selectedOrder.status] ?? "bg-gray-100 text-gray-700"}`}>
+                        {ORDER_STATUSES[selectedOrder.order_status ?? selectedOrder.status]?.label ?? selectedOrder.order_status ?? selectedOrder.status}
                       </span>
                       {selectedOrder.payment_status && (
                         <span className="text-xs text-gray-400">
@@ -676,4 +679,3 @@ const TrackOrderSection = () => {
 };
 
 export default TrackOrderSection;
-

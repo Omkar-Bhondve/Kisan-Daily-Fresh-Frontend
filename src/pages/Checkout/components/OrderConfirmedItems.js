@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { FaShoppingBag, FaBoxOpen } from "react-icons/fa";
 import { buildAssetUrl } from "../../../utils/api";
 import useStore from "../../../store/useStore";
@@ -86,12 +86,6 @@ const OrderConfirmedItems = ({ items = [], order = null, onViewDetails }) => {
   const products = useStore((state) => state.products);
   const cart = useStore((state) => state.cart) || [];
   const cart_meta = useStore((state) => state.cart_meta);
-
-  useEffect(() => {
-    if (products.length === 0) {
-      useStore.getState().fetchProducts?.();
-    }
-  }, [products]);
 
   const rawList = (items && items.length > 0)
     ? items

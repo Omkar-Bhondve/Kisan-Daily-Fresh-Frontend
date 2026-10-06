@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { FaCheckCircle, FaShoppingBag, FaCopy, FaCheck } from "react-icons/fa";
 import toast from "react-hot-toast";
+import { getOrderStatusLabel } from "../../TrackOrder/trackOrderConstants";
 
 const OrderConfirmedHero = ({ order }) => {
   const [copied, setCopied] = useState(false);
@@ -78,7 +79,7 @@ const OrderConfirmedHero = ({ order }) => {
             Order Status:
           </span>
           <span className="font-bold text-[#046a38] uppercase">
-            {order?.order_status || order?.status || "CONFIRMED"}
+            {getOrderStatusLabel(order?.order_status || order?.status || "CONFIRMED")}
           </span>
         </div>
         <div className="flex items-center gap-1.5 flex-wrap text-[11px]">

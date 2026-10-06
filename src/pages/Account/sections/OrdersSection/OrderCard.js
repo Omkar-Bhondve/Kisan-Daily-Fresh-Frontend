@@ -7,6 +7,7 @@ import {
   FaTruck,
   FaBolt,
   FaCalendarAlt,
+  FaClock,
   FaTimesCircle,
   FaBoxOpen,
   FaChevronRight,
@@ -66,7 +67,15 @@ const OrderCard = ({ order, onCancel, onRequestReturnItem, onDownloadInvoice }) 
       ? "CANCELLED"
       : (order.order_status ?? order.status ?? "PENDING")
   ).toUpperCase();
-  const statusCfg    = STATUS_CONFIG[rawStatus] ?? STATUS_CONFIG.PENDING;
+  const statusCfg    = STATUS_CONFIG[rawStatus] ?? {
+    label: rawStatus.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (char) => char.toUpperCase()),
+    bg: "bg-gray-50",
+    text: "text-gray-600",
+    border: "border-gray-200",
+    dot: "bg-gray-400",
+    accentBar: "bg-gray-400",
+    Icon: FaClock,
+  };
   const StatusIcon   = statusCfg.Icon;
 
   const paymentMethod = (order.payment_method ?? "").toUpperCase();
