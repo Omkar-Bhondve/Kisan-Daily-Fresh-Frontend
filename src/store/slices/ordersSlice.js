@@ -81,13 +81,21 @@ export const createOrdersSlice = (set, get) => ({
   tracking_error:      null,
 
   // GET /api/v1/customer/orders
-  fetchOrders: async ({ page = 1, limit = 10, status } = {}) => {
-    set({ orders_loading: true, orders_error: null });
+  fetchOrders: async ({ page = 1, limit = 10, status, silent = false } = {}) => {
+    if (!silent) {
+      set({ orders_loading: true, orders_error: null });
+    }
     try {
       const params = new URLSearchParams({ page, limit });
       if (status) params.set('status', status);
       const json   = await apiFetch(`api/v1/customer/orders?${params}`);
-      const orders = (json.data?.orders ?? json.data ?? []).map(normalizeOrder);
+      const orders = (json.data?.orders ?? json.data ?? [])
+        .map(normalizeOrder)
+        .sort((a, b) => {
+          const dateA = new Date(a.created_at ?? a.placed_at ?? 0).getTime();
+          const dateB = new Date(b.created_at ?? b.placed_at ?? 0).getTime();
+          return dateB - dateA; // newest first
+        });
       const pagination = {
         page:         json.data?.page         ?? json.data?.current_page  ?? page,
         total_pages:  json.data?.total_pages  ?? json.data?.last_page     ?? 1,
@@ -97,7 +105,9 @@ export const createOrdersSlice = (set, get) => ({
       set({ orders, orders_pagination: pagination, orders_loading: false });
       return orders;
     } catch (err) {
-      set({ orders_error: err.message, orders_loading: false });
+      if (!silent) {
+        set({ orders_error: err.message, orders_loading: false });
+      }
       return [];
     }
   },
@@ -121,7 +131,11 @@ export const createOrdersSlice = (set, get) => ({
         limit:        orders_pagination.limit,
       };
       set((state) => ({
-        orders: [...state.orders, ...newOrders],
+        orders: [...state.orders, ...newOrders].sort((a, b) => {
+          const dateA = new Date(a.created_at ?? a.placed_at ?? 0).getTime();
+          const dateB = new Date(b.created_at ?? b.placed_at ?? 0).getTime();
+          return dateB - dateA; // newest first
+        }),
         orders_pagination: pagination,
         orders_loading: false,
       }));
@@ -131,7 +145,7 @@ export const createOrdersSlice = (set, get) => ({
   },
 
   // POST /api/v1/customer/orders/place
-  // Body: { address_id, payment_method, order_type, notes? }
+  // Body: { address_id, payment_method, use_wallet?, delivery_type, notes? }
   placeOrder: async ({
     address_id,
     payment_method,
@@ -141,6 +155,8 @@ export const createOrdersSlice = (set, get) => ({
     delivery_slot_id = null,
     delivery_slot_name = null,
     time_slot = '',
+    use_wallet = false,
+    coupon_code = null,
     buyNowItem = null,
   }) => {
     const token = getCookie('authToken');
@@ -178,6 +194,7 @@ export const createOrdersSlice = (set, get) => ({
         order_type:     'DELIVERY',
         delivery_type:  String(delivery_type || 'EXPRESS').toUpperCase(),
       };
+      if (coupon_code) orderBody.coupon_code = String(coupon_code).trim().toUpperCase();
 
       if (delivery_fee != null || isSched) {
         orderBody.delivery_fee = isSched ? 0 : Number(delivery_fee);
@@ -200,6 +217,11 @@ export const createOrdersSlice = (set, get) => ({
         orderBody.notes = finalNotes;
       }
 
+      // Wallet: only include if the user opted in
+      if (use_wallet === true) {
+        orderBody.use_wallet = true;
+      }
+
       const json = await apiFetch('api/v1/customer/orders/place', {
         method: 'POST',
         body: orderBody,
@@ -214,6 +236,8 @@ export const createOrdersSlice = (set, get) => ({
 
       const order = normalizeOrder({
         ...rawOrder,
+        discount_amount: rawOrder.discount_amount ?? rawOrder.coupon_discount ?? 0,
+        coupon_code: rawOrder.coupon_code ?? null,
         delivery_type: delivery_type ? String(delivery_type).toUpperCase() : (rawOrder.delivery_type || (resolvedSlot ? 'SCHEDULED' : 'STANDARD')),
         delivery_fee: resolvedFee != null ? resolvedFee : rawOrder.delivery_fee,
         delivery_slot_id: delivery_slot_id != null ? Number(delivery_slot_id) : rawOrder.delivery_slot_id,
@@ -263,10 +287,14 @@ export const createOrdersSlice = (set, get) => ({
   // GET /api/v1/customer/orders/:id
   getOrderDetails: async (orderId) => {
     try {
-      const json  = await apiFetch(`api/v1/customer/orders/${orderId}`);
-      const order = normalizeOrder(json.data?.order ?? json.data ?? {});
-      set({ current_order: order });
-      return { ...order, items: json.data?.items ?? json.data?.order?.items ?? [] };
+      const cleanId = String(orderId).replace(/^#/, '').trim();
+      const json    = await apiFetch(`api/v1/customer/orders/${cleanId}`);
+      const rawData = json.data?.order ?? json.data ?? {};
+      const order   = normalizeOrder(rawData);
+      const items   = json.data?.items ?? json.data?.order?.items ?? rawData.items ?? rawData.order_items ?? [];
+      const merged  = { ...order, items: items.length ? items : (order.items || []) };
+      set({ current_order: merged });
+      return merged;
     } catch (err) {
       console.error('getOrderDetails:', err);
       return null;
@@ -323,15 +351,20 @@ export const createOrdersSlice = (set, get) => ({
   },
 
   // GET /api/v1/customer/orders/:id/tracking
-  fetchOrderTracking: async (orderId) => {
-    set({ tracking_loading: true, tracking_error: null, order_tracking: null });
+  fetchOrderTracking: async (orderId, { silent = false } = {}) => {
+    if (!silent) {
+      set({ tracking_loading: true, tracking_error: null, order_tracking: null });
+    }
     try {
-      const json = await apiFetch(`api/v1/customer/orders/${orderId}/tracking`);
+      const cleanId = String(orderId).replace(/^#/, '').trim();
+      const json = await apiFetch(`api/v1/customer/orders/${cleanId}/tracking`);
       const tracking = json.data ?? json;
       set({ order_tracking: tracking, tracking_loading: false });
       return tracking;
     } catch (err) {
-      set({ tracking_error: err.message, tracking_loading: false });
+      if (!silent) {
+        set({ tracking_error: err.message, tracking_loading: false });
+      }
       return null;
     }
   },
@@ -413,6 +446,88 @@ export const createOrdersSlice = (set, get) => ({
     } catch (err) {
       console.error('verifyPayment:', err);
       throw err;
+    }
+  },
+
+  // ─── Reorder ─────────────────────────────────────────────────────────────
+  // Fetches the order's items (if not already on the order object) and adds
+  // each one back to the cart, SKIPPING items already present in the cart.
+  // Returns { added, skipped, failed, total } for toast feedback.
+  reorderItems: async (orderId) => {
+    try {
+      // 1. Try to find the order in local state first (items may already be there)
+      let items = get().orders.find(
+        (o) => String(o.order_id ?? o.id) === String(orderId)
+      )?.items ?? [];
+
+      // 2. If no items locally, fetch from the API
+      if (!items.length) {
+        const json = await apiFetch(`api/v1/customer/orders/${orderId}`);
+        items = json.data?.items ?? json.data?.order?.items ?? [];
+      }
+
+      if (!items.length) {
+        return { added: 0, skipped: 0, failed: 0, total: 0 };
+      }
+
+      // 3. Read current cart from Zustand store (already synced from server)
+      const currentCart = get().cart ?? [];
+      const addedProductIds = new Set();
+
+      // Helper: returns true if this product is already in the cart in ANY form.
+      // We match on product_id only — regardless of variant — so the same product
+      // is never added twice even if the variant in the old order differs from what
+      // is already in the cart (e.g. Apple variant-157 in cart vs. no-variant Apple
+      // from the old order → both are the same Apple, skip).
+      const isAlreadyInCart = (productId) => {
+        if (addedProductIds.has(String(productId))) return true;
+        return currentCart.some(
+          (cartItem) => String(cartItem.product_id ?? cartItem.id) === String(productId)
+        );
+      };
+
+      let added   = 0;
+      let skipped = 0;
+      let failed  = 0;
+
+      for (const item of items) {
+        const productId = item.product_id ?? item.id;
+        const variantId = item.product_variant_id ?? item.variant_id ?? null;
+        const quantity  = parseInt(item.quantity ?? item.qty ?? 1, 10);
+
+        if (!productId) { failed++; continue; }
+
+        // Skip if this product is already in the cart (any variant)
+        if (isAlreadyInCart(productId)) {
+          skipped++;
+          continue;
+        }
+
+        try {
+          const payload = {
+            product_id: Number(productId),
+            quantity:   Number(quantity),
+          };
+          if (variantId) payload.product_variant_id = Number(variantId);
+
+          await apiFetch('api/v1/customer/cart/add', {
+            method: 'POST',
+            body: payload,
+          });
+          added++;
+          addedProductIds.add(String(productId));
+        } catch {
+          failed++;
+        }
+      }
+
+      // 4. Refresh the cart store only if something new was added
+      if (added > 0) get().fetchCart?.();
+
+      return { added, skipped, failed, total: items.length };
+    } catch (err) {
+      console.error('reorderItems:', err);
+      return { added: 0, skipped: 0, failed: 0, total: 0, error: err.message };
     }
   },
 });

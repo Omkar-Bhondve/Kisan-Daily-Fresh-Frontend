@@ -78,32 +78,34 @@ const OrderConfirmed = ({ order }) => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50/50 pb-20 pt-4 sm:pt-6 font-sans">
-      <div className="max-w-4xl mx-auto px-3 sm:px-4 lg:px-6 space-y-4 sm:space-y-6">
+    <div className="min-h-screen bg-gray-50/50 pb-20 pt-3 sm:pt-6 font-sans">
+      <div className="max-w-4xl mx-auto px-3 sm:px-4 lg:px-6 space-y-3 sm:space-y-5">
 
-        {/* Step Tracker Progress */}
-        <div className="w-full py-3 px-4 bg-white rounded-lg border border-gray-200 shadow-sm flex items-center justify-between text-xs sm:text-sm font-semibold">
-          <div className="flex items-center gap-2 text-[#046a38]">
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#046a38] text-white text-[11px] font-bold">
+        {/* Step Tracker Progress — compact on mobile */}
+        <div className="w-full py-2 px-3 sm:py-3 sm:px-4 bg-white rounded-xl border border-gray-200 shadow-sm flex items-center justify-between text-[11px] sm:text-sm font-semibold">
+          <div className="flex items-center gap-1.5 sm:gap-2 text-[#046a38]">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#046a38] text-white text-[10px] font-bold">
               1
             </span>
             <span className="hidden sm:inline font-bold">Cart / Review</span>
+            <span className="sm:hidden font-semibold text-[10px]">Cart</span>
           </div>
-          <div className="h-0.5 flex-1 mx-3 bg-[#046a38]" />
+          <div className="h-px flex-1 mx-1.5 sm:mx-3 bg-[#046a38]" />
 
-          <div className="flex items-center gap-2 text-[#046a38]">
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#046a38] text-white text-[11px] font-bold">
+          <div className="flex items-center gap-1.5 sm:gap-2 text-[#046a38]">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#046a38] text-white text-[10px] font-bold">
               2
             </span>
             <span className="hidden sm:inline font-bold">Checkout</span>
+            <span className="sm:hidden font-semibold text-[10px]">Pay</span>
           </div>
-          <div className="h-0.5 flex-1 mx-3 bg-[#046a38]" />
+          <div className="h-px flex-1 mx-1.5 sm:mx-3 bg-[#046a38]" />
 
-          <div className="flex items-center gap-2 bg-[#046a38] text-white px-3.5 py-1.5 rounded-full font-bold shadow-sm">
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#046a38] text-[11px] font-bold">
+          <div className="flex items-center gap-1.5 sm:gap-2 bg-[#046a38] text-white px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full font-bold shadow-sm">
+            <span className="flex h-4 w-4 sm:h-5 sm:w-5 shrink-0 items-center justify-center rounded-full bg-white text-[#046a38] text-[10px] font-bold">
               3
             </span>
-            <span>Order Placed</span>
+            <span className="text-[10px] sm:text-sm">Placed ✓</span>
           </div>
         </div>
 
@@ -132,12 +134,12 @@ const OrderConfirmed = ({ order }) => {
           onChatSupport={handleChatSupport}
         />
 
-        {/* 4. Continue Shopping Action */}
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+        {/* 4. Continue Shopping Action — full-width vertical stack on mobile */}
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-center sm:gap-3 pt-1">
           <button
             onClick={handleDownloadInvoice}
             disabled={downloadingInvoice}
-            className="w-full sm:w-auto rounded-xl border-2 border-[#046a38] bg-white px-8 py-3.5 text-sm font-bold text-[#046a38] hover:bg-emerald-50 transition active:scale-95 text-center min-w-[200px] flex items-center justify-center gap-2 disabled:opacity-50"
+            className="w-full sm:w-auto rounded-xl border-2 border-[#046a38] bg-white px-6 py-3 sm:py-3.5 text-sm font-bold text-[#046a38] hover:bg-emerald-50 transition active:scale-95 flex items-center justify-center gap-2 disabled:opacity-50 sm:min-w-[200px]"
           >
             {downloadingInvoice ? (
               <svg className="h-4 w-4 shrink-0 animate-spin text-[#046a38]" fill="none" viewBox="0 0 24 24">
@@ -153,13 +155,13 @@ const OrderConfirmed = ({ order }) => {
           </button>
           <button
             onClick={() => navigate("/products")}
-            className="w-full sm:w-auto rounded-xl bg-[#046a38] px-8 py-3.5 text-sm font-bold text-white shadow-md hover:bg-[#03522b] transition active:scale-95 text-center min-w-[200px]"
+            className="w-full sm:w-auto rounded-xl bg-[#046a38] px-6 py-3 sm:py-3.5 text-sm font-bold text-white shadow-md hover:bg-[#03522b] transition active:scale-95 sm:min-w-[200px]"
           >
             Continue Shopping
           </button>
           <button
             onClick={() => navigate("/account/orders")}
-            className="w-full sm:w-auto rounded-xl border border-gray-300 bg-white px-8 py-3.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition active:scale-95 text-center min-w-[200px]"
+            className="w-full sm:w-auto rounded-xl border border-gray-300 bg-white px-6 py-3 sm:py-3.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition active:scale-95 sm:min-w-[200px]"
           >
             View All Orders
           </button>

@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import BannerCarousel from "../components/BannerCarousel";
+import BannerCarouselMobile from "../components/BannerCarouselMobile";
 import TopPriorityProducts from "../components/Products/TopPriorityProducts";
 import Categories from "../components/Categories";
 import ProductGrid from "../components/ProductGrid";
@@ -83,6 +84,7 @@ const Home = () => {
     <>
       <div ref={bannerRef}>
         <BannerCarousel />
+        <BannerCarouselMobile />
       </div>
 
       <Reveal delay={0.05}>

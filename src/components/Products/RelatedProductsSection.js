@@ -5,12 +5,16 @@ import 'swiper/css';
 import 'swiper/css/navigation';
 import ProductCard from './ProductCard';
 import Loader from '../Loader';
+import useStore from '../../store/useStore';
 import { buildApiUrl } from '../../utils/api';
 import { normalizeProductCard } from '../../utils/normalizeProductCard';
+import { getActivePincode } from '../../utils/location';
 
 const RelatedProductsSection = ({ productId, categoryId, categoryName }) => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(false);
+  const userLocation = useStore((s) => s.userLocation);
+  const activePincode = userLocation?.pincode || getActivePincode();
 
   useEffect(() => {
     let alive = true;
@@ -20,7 +24,9 @@ const RelatedProductsSection = ({ productId, categoryId, categoryName }) => {
 
       setLoading(true);
       try {
-        const response = await fetch(buildApiUrl(`/api/v1/customer/products/related/${productId}?limit=12`), {
+        const params = new URLSearchParams({ limit: '12' });
+        if (activePincode) params.set('pincode', String(activePincode));
+        const response = await fetch(buildApiUrl(`/api/v1/customer/products/related/${productId}?${params.toString()}`), {
           headers: { 'Content-Type': 'application/json' },
         });
         const json = await response.json();
@@ -40,7 +46,7 @@ const RelatedProductsSection = ({ productId, categoryId, categoryName }) => {
 
     fetchRelatedProducts();
     return () => { alive = false; };
-  }, [productId]);
+  }, [productId, activePincode]);
 
   if (!loading && products.length === 0) return null;
 

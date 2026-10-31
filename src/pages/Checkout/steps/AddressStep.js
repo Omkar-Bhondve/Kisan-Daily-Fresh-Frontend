@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import useStore from "../../../store/useStore";
 import toast from "react-hot-toast";
 import usePincodeCheck from "../../../utils/usePincodeCheck";
+import usePincodeLocation from "../../../utils/usePincodeLocation";
 import {
   MAX_ADDRESS_LENGTH,
   rules,
@@ -44,27 +45,36 @@ const AddressStep = ({ form, onChange, onNext, onAddressSelect }) => {
     : form.pincode || "";
 
   // Use the dynamic API hook for pincode checking
-  const { status: pincodeStatus, message: pincodeMessage, data: pincodeData, checkNow: checkPincode } =
+  const { status: pincodeStatus, message: pincodeMessage, data: pincodeData, checkedPincode, checkNow: checkPincode } =
     usePincodeCheck(activePincode);
 
-  // Derive city/state from API response for auto-fill
+  // Prefer backend location data when the pincode is serviceable; use postal data as fallback.
+  const pincodeLocation = usePincodeLocation(activePincode);
+  const locationMatchesPincode = pincodeLocation?.pincode === String(activePincode || '').trim();
+  const backendResultMatchesPincode = checkedPincode === String(activePincode || '').trim();
   const pincodeCityState = {
-    city: pincodeData?.city_name || '',
-    state: pincodeData?.state || '',
+    city: (pincodeStatus === 'serviceable' && backendResultMatchesPincode && (pincodeData?.city_name || pincodeData?.city)) ||
+      (locationMatchesPincode ? pincodeLocation.city : ''),
+    state: (pincodeStatus === 'serviceable' && backendResultMatchesPincode && (pincodeData?.state || pincodeData?.state_name)) ||
+      (locationMatchesPincode ? pincodeLocation.state : ''),
   };
 
-  // Auto-fill city and state from API response
+  // Auto-fill city and state from the backend or postal directory response.
   useEffect(() => {
-    if (pincodeCityState.city && pincodeCityState.state && !touched.city && !touched.state) {
+    if (pincodeCityState.city && (!touched.city || !form.city?.trim())) {
       onChange({ target: { name: 'city', value: pincodeCityState.city } });
-      onChange({ target: { name: 'state', value: pincodeCityState.state } });
-    } else if (!activePincode || activePincode.length !== 6) {
-      if (!pincodeCityState.city) {
-        onChange({ target: { name: 'city', value: '' } });
-        onChange({ target: { name: 'state', value: '' } });
-      }
     }
-  }, [pincodeCityState.city, pincodeCityState.state]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (pincodeCityState.state && (!touched.state || !form.state?.trim())) {
+      onChange({ target: { name: 'state', value: pincodeCityState.state } });
+    }
+  }, [pincodeCityState.city, pincodeCityState.state, touched.city, touched.state, form.city, form.state]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!/^\d{6}$/.test(String(activePincode || '').trim())) {
+      if (form.city) onChange({ target: { name: 'city', value: '' } });
+      if (form.state) onChange({ target: { name: 'state', value: '' } });
+    }
+  }, [activePincode, form.city, form.state]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const isPincodeReady = activePincode.length === 6;
   // Block continue only if pincode is 6 digits and explicitly not serviceable or error
@@ -124,7 +134,13 @@ const AddressStep = ({ form, onChange, onNext, onAddressSelect }) => {
       filtered = value.slice(0, MAX_ADDRESS_LENGTH);
     else if (name === "pincode")
       filtered = value.replace(/[^0-9]/g, "").slice(0, 6);
+    if (name === 'pincode' && filtered.length !== 6) {
+      onChange({ target: { name: 'city', value: '' } });
+      onChange({ target: { name: 'state', value: '' } });
+    }
     onChange({ target: { name, value: filtered } });
+    if (name === "city" || name === "state")
+      setTouched((p) => ({ ...p, [name]: true }));
     if (touched[name])
       setErrors((p) => ({ ...p, [name]: validate(name, filtered) }));
   };

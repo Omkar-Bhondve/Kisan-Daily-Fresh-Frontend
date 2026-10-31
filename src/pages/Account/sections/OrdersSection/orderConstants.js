@@ -2,7 +2,7 @@ import { FaClock, FaCheckCircle, FaSyncAlt, FaTruck, FaTimesCircle } from "react
 import {
   FaMoneyBillWave,
   FaCreditCard,
-  FaWallet,
+  FaMobileAlt,
   FaUniversity,
 } from "react-icons/fa";
 
@@ -99,11 +99,10 @@ export const STATUS_CONFIG = {
 
 export const PAYMENT_CONFIG = {
   COD:        { label: "Cash on Delivery", Icon: FaMoneyBillWave, color: "text-amber-600" },
-  UPI:        { label: "UPI",              Icon: FaWallet,         color: "text-purple-600" },
+  UPI:        { label: "UPI",              Icon: FaMobileAlt,      color: "text-purple-600" },
   CARD:       { label: "Card",             Icon: FaCreditCard,     color: "text-blue-600" },
   NETBANKING: { label: "Net Banking",      Icon: FaUniversity,     color: "text-indigo-600" },
   ONLINE:     { label: "Online",           Icon: FaCreditCard,     color: "text-blue-600" },
-  WALLET:     { label: "Wallet",           Icon: FaWallet,         color: "text-green-600" },
 };
 
 export const PAYMENT_STATUS_CONFIG = {

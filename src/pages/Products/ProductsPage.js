@@ -4,7 +4,9 @@ import useStore from '../../store/useStore';
 import CategorySidebar from '../../components/Products/CategorySidebar';
 import ProductCard from '../../components/Products/ProductCard';
 import Loader from '../../components/Loader';
+import SortDropdown from '../../components/Products/SortDropdown';
 import { FaSearch, FaLeaf } from 'react-icons/fa';
+import { getActivePincode } from '../../utils/location';
 
 const ProductsPage = () => {
   const [searchParams] = useSearchParams();
@@ -22,10 +24,18 @@ const ProductsPage = () => {
   const activeCategorySlug   = useStore((s) => s.activeCategorySlug);
   const fetchCart            = useStore((s) => s.fetchCart);
   const categories           = useStore((s) => s.categories);
+  const searchResults        = useStore((s) => s.searchResults);
+  const searchLoading        = useStore((s) => s.searchLoading);
+  const searchProducts       = useStore((s) => s.searchProducts);
+  const userLocation         = useStore((s) => s.userLocation);
+  const activePincode        = userLocation?.pincode || getActivePincode();
+
+
 
   // Local UI state
+  const [fetching, setFetching]                 = useState(true);
   const [sortBy, setSortBy]                     = useState('default');
-  const [priceRange, setPriceRange]             = useState([0, 500]);
+  const [priceRange, setPriceRange]             = useState([0, 1000]);
   const [discountFilter, setDiscountFilter]     = useState(0);
   const [visibleCount, setVisibleCount]         = useState(12);
   const [isFetchingMore, setIsFetchingMore]     = useState(false);
@@ -43,6 +53,9 @@ const ProductsPage = () => {
   const targetSlug = categorySlug !== 'all' ? categorySlug : null;
   const searchQ = searchParams.get('search') ?? searchParams.get('q') ?? '';
 
+  // In search mode the page shows server-side search results (no category filtering)
+  const isSearchMode = searchQ.trim().length >= 2;
+
   // ─── One-time init ───────────────────────────────────────────────────────────
   useEffect(() => {
     fetchCategories();
@@ -59,28 +72,53 @@ const ProductsPage = () => {
   }, [targetSlug]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ─── Determine if currently loading ──────────────────────────────────────────
-  // If the store is actively loading, has not loaded yet, or the active category
-  // slug in the store does not match the requested target slug, we are LOADING.
-  // This guarantees NO stale products or "all products" ever flash during transitions.
   const isSlugMismatch = activeCategorySlug !== targetSlug;
-  const isLoading = products_loading || !products_loaded || isSlugMismatch;
+  // In search mode: loading = searchLoading || fetching
+  // In category mode: loading = fetching || products_loading || !products_loaded || isSlugMismatch
+  const isLoading = isSearchMode
+    ? (searchLoading || fetching)
+    : (fetching || products_loading || !products_loaded || isSlugMismatch);
 
-  // ─── Fetch category products ─────────────────────────────────────────────────
+  // ─── Search-mode: call the search API for accurate results ──────────────────
   useEffect(() => {
+    if (!isSearchMode) return;
+
+    setSearchQuery(searchQ);
+    setSelectedCategory('all');
+    setVisibleCount(12);
+    setSortBy('default');
+    setDiscountFilter(0);
+    setPriceRange([0, 1000]);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    // Use the same search API as the header dropdown — accurate server-side results
+    setFetching(true);
+    searchProducts(searchQ, 100).finally(() => {
+      setFetching(false);
+    });
+  }, [searchQ, activePincode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ─── Category-mode: fetch products for this category ─────────────────────────
+  useEffect(() => {
+    if (isSearchMode) return; // skip when in search mode
+
     // Sync Zustand selectedCategory state
     setSelectedCategory(categorySlug);
-    setSearchQuery(searchQ);
+    setSearchQuery('');
 
-    // Reset local pagination & filters on every category/search switch
+    // Reset local pagination & filters on every category switch
     setSortBy('default');
     setDiscountFilter(0);
     setVisibleCount(12);
-    setPriceRange([0, 500]);
+    setPriceRange([0, 1000]);
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
     // Fetch products for this specific category from API
-    fetchProducts(targetSlug);
-  }, [targetSlug, searchQ]); // eslint-disable-line react-hooks/exhaustive-deps
+    setFetching(true);
+    fetchProducts(targetSlug, { pincode: activePincode }).finally(() => {
+      setFetching(false);
+    });
+  }, [targetSlug, isSearchMode, activePincode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reset pagination when local filters change
   useEffect(() => {
@@ -88,8 +126,11 @@ const ProductsPage = () => {
   }, [discountFilter, priceRange]);
 
   // ─── Filtering & sorting ─────────────────────────────────────────────────────
-  // If there is a slug mismatch, force products to empty so stale products never evaluate
-  const products = isSlugMismatch ? [] : getFilteredProducts();
+  // In search mode, use the search API results (normalized) directly.
+  // In category mode, use the store's filtered products as before.
+  const products = isSearchMode
+    ? searchResults  // already normalized by searchSlice
+    : (isSlugMismatch ? [] : getFilteredProducts());
 
   const getDisplayedDiscount = (p) => {
     const firstVariant = Array.isArray(p.variants) ? p.variants[0] : null;
@@ -125,8 +166,9 @@ const ProductsPage = () => {
   const hasMore = visibleCount < sortedProducts.length;
 
   // Find the current category display name for the UI
-  const activeCategoryName =
-    categorySlug === 'all'
+  const activeCategoryName = isSearchMode
+    ? `Results for "${searchQ}"`
+    : categorySlug === 'all'
       ? 'All Products'
       : (matchedCategory?.name || categories.find(c => c.slug === categorySlug)?.name || categorySlug);
 
@@ -168,25 +210,19 @@ const ProductsPage = () => {
               </svg>
               Filters
             </button>
-            <select
-              value={sortBy}
-              onChange={e => setSortBy(e.target.value)}
-              className="min-w-0 flex-1 rounded-xl border border-gray-200 px-3 py-2.5 text-sm focus:ring-2 focus:ring-[#2E7B52]"
-            >
-              <option value="default">Default Sorting</option>
-              <option value="name">Name (A-Z)</option>
-              <option value="price-low">Price: Low to High</option>
-              <option value="price-high">Price: High to Low</option>
-              <option value="discount">Best Discount</option>
-            </select>
+            <div className="min-w-0 flex-1">
+              <SortDropdown value={sortBy} onChange={setSortBy} />
+            </div>
           </div>
-          <div className="mt-3 flex items-center justify-between text-xs text-gray-500">
-            <span>
+          <div className="mt-2.5 flex items-center justify-between">
+            <span className="text-sm font-bold text-[#2E7B52] truncate max-w-[60%]">
+              {activeCategoryName}
+            </span>
+            <span className="text-xs text-gray-500">
               {isLoading
                 ? 'Loading…'
-                : `Showing ${visibleProducts.length} of ${sortedProducts.length} products`}
+                : `${sortedProducts.length} product${sortedProducts.length !== 1 ? 's' : ''}`}
             </span>
-            <span>Up to Rs {priceRange[1]}</span>
           </div>
         </div>
 
@@ -229,17 +265,7 @@ const ProductsPage = () => {
                       : `${sortedProducts.length} product${sortedProducts.length !== 1 ? 's' : ''} found`}
                   </p>
                 </div>
-                <select
-                  value={sortBy}
-                  onChange={e => setSortBy(e.target.value)}
-                  className="w-full rounded-2xl border-2 border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition-all hover:border-primary-300 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100 sm:w-auto sm:min-w-[200px]"
-                >
-                  <option value="default">Default Sorting</option>
-                  <option value="name">Name (A-Z)</option>
-                  <option value="price-low">Price: Low to High</option>
-                  <option value="price-high">Price: High to Low</option>
-                  <option value="discount">Best Discount</option>
-                </select>
+                <SortDropdown value={sortBy} onChange={setSortBy} />
               </div>
             </div>
 
@@ -264,9 +290,9 @@ const ProductsPage = () => {
                     ? `There are no products available in "${activeCategoryName}" right now.`
                     : 'No products match your current filters. Try adjusting them.'}
                 </p>
-                {(discountFilter > 0 || priceRange[1] < 500) && (
+                {(discountFilter > 0 || priceRange[1] < 1000) && (
                   <button
-                    onClick={() => { setDiscountFilter(0); setPriceRange([0, 500]); }}
+                    onClick={() => { setDiscountFilter(0); setPriceRange([0, 1000]); }}
                     className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#2E7B52] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#245d3f] transition-colors"
                   >
                     <FaSearch className="h-3.5 w-3.5" />

@@ -5,6 +5,7 @@ import Loader from "../../components/Loader";
 import ProductDetailView from "../../components/Products/ProductDetailView";
 import RelatedProductsSection from "../../components/Products/RelatedProductsSection";
 import { FaLeaf } from "react-icons/fa";
+import { getActivePincode } from "../../utils/location";
 
 const ProductDetailPage = () => {
   const { productSlug } = useParams();
@@ -20,16 +21,27 @@ const ProductDetailPage = () => {
     clearProductDetail,
     openAuthModal,
     fetchWishlist,
+    userLocation,
+    user_addresses,
+    fetchUserAddresses,
   } = useStore();
 
+  const activePincode = userLocation?.pincode || getActivePincode();
+
   useEffect(() => {
-    fetchProductDetail(productSlug);
+    if (isAuthenticated && typeof fetchUserAddresses === "function" && (!user_addresses || user_addresses.length === 0)) {
+      fetchUserAddresses();
+    }
+  }, [isAuthenticated, fetchUserAddresses, user_addresses]);
+
+  useEffect(() => {
+    fetchProductDetail(productSlug, activePincode);
     // Sync wishlist so the heart icon shows correct state on direct page visit
     if (isAuthenticated && typeof fetchWishlist === "function") {
       fetchWishlist();
     }
     return () => clearProductDetail();
-  }, [productSlug]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [productSlug, activePincode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (productDetail_error) {
     return (

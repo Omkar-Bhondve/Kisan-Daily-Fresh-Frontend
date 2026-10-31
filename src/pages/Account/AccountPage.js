@@ -7,9 +7,9 @@ import ShoppingBagOutlinedIcon from "@mui/icons-material/ShoppingBagOutlined";
 import LocalShippingOutlinedIcon from "@mui/icons-material/LocalShippingOutlined";
 import UndoOutlinedIcon from "@mui/icons-material/UndoOutlined";
 import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
-import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
 import AutorenewOutlinedIcon from "@mui/icons-material/AutorenewOutlined";
 import CardGiftcardOutlinedIcon from "@mui/icons-material/CardGiftcardOutlined";
+import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
 import LocationOnOutlinedIcon from "@mui/icons-material/LocationOnOutlined";
 import NotificationsNoneOutlinedIcon from "@mui/icons-material/NotificationsNoneOutlined";
 import HelpOutlineOutlinedIcon from "@mui/icons-material/HelpOutlineOutlined";
@@ -19,16 +19,16 @@ import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 const NAV_ITEMS = [
   { label: "My Account", path: "profile", icon: PersonOutlinedIcon },
   { label: "My Orders", path: "orders", icon: ShoppingBagOutlinedIcon },
-  { label: "Returns & Refunds", path: "returns", icon: UndoOutlinedIcon },
+  { label: "Returns & Refunds", path: "returns", fullPath: "/returns", icon: UndoOutlinedIcon },
   { label: "Track Order", path: "track", icon: LocalShippingOutlinedIcon },
   { label: "My Wishlist", path: "wishlist", icon: FavoriteBorderIcon },
-  { label: "Wallet", path: "wallet", icon: AccountBalanceWalletOutlinedIcon },
   {
     label: "Subscriptions",
     path: "subscriptions",
     icon: AutorenewOutlinedIcon,
   },
   { label: "Referral", path: "referral", icon: CardGiftcardOutlinedIcon },
+  { label: "Wallet", path: "wallet", icon: AccountBalanceWalletOutlinedIcon },
   { label: "My Address", path: "addresses", icon: LocationOnOutlinedIcon },
   {
     label: "Notifications",
@@ -136,10 +136,10 @@ const AccountPage = () => {
               </div>
 
               <nav className="p-2">
-                {NAV_ITEMS.map(({ label, path, icon: Icon }) => (
+                {NAV_ITEMS.map(({ label, path, fullPath, icon: Icon }) => (
                   <NavLink
                     key={path}
-                    to={`/account/${path}`}
+                    to={fullPath || `/account/${path}`}
                     className={({ isActive }) =>
                       `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium ${
                         isActive
@@ -178,10 +178,10 @@ const AccountPage = () => {
                 WebkitOverflowScrolling: "touch",
               }}
             >
-              {NAV_ITEMS.map(({ label, path, icon: Icon }) => (
+              {NAV_ITEMS.map(({ label, path, fullPath, icon: Icon }) => (
                 <NavLink
                   key={path}
-                  to={`/account/${path}`}
+                  to={fullPath || `/account/${path}`}
                   className={({ isActive }) =>
                     `flex shrink-0 items-center gap-1.5 border-b-2 px-3 pb-2.5 pt-1 text-xs font-semibold transition-colors ${
                       isActive

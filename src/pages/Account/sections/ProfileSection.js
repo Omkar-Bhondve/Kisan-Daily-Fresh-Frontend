@@ -16,7 +16,7 @@ const buildForm = (user) => ({
     : "",
 });
 
-const MAX_NAME_LENGTH = 30;
+const MAX_NAME_LENGTH = 25;
 const NAME_PATTERN = /^[A-Za-z\s]*$/;
 
 const Field = ({ label, value, editing, name, onChange, disabled = false }) => (

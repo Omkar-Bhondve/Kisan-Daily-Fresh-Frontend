@@ -1,5 +1,6 @@
 import React from "react";
 import { FaTruck, FaMotorcycle, FaCalendarAlt, FaBolt } from "react-icons/fa";
+import SlotDropdown from "../../../components/Products/SlotDropdown";
 
 /**
  * CartDeliveryOptions
@@ -7,7 +8,7 @@ import { FaTruck, FaMotorcycle, FaCalendarAlt, FaBolt } from "react-icons/fa";
  * returned from the backend API, automatically adjusting layout for 1, 2, or 3+ options.
  */
 const CartDeliveryOptions = ({
-  deliveryOption = "express",
+  deliveryOption = "",
   onSelectDeliveryOption,
   selectedTimeSlot = "",
   onSelectTimeSlot,
@@ -124,18 +125,6 @@ const CartDeliveryOptions = ({
           const Icon = config.icon;
           const slots = Array.isArray(opt.slots) ? opt.slots : [];
 
-          // Group slots by day if available
-          const todaySlots = slots.filter(
-            (s) => String(s.day || "").toUpperCase() === "TODAY"
-          );
-          const tomorrowSlots = slots.filter(
-            (s) => String(s.day || "").toUpperCase() === "TOMORROW"
-          );
-          const otherSlots = slots.filter(
-            (s) =>
-              String(s.day || "").toUpperCase() !== "TODAY" &&
-              String(s.day || "").toUpperCase() !== "TOMORROW"
-          );
 
           return (
             <div
@@ -207,98 +196,15 @@ const CartDeliveryOptions = ({
 
               {/* Dynamic Time Slot Selector (for options with slots) */}
               {(slots.length > 0 || typeUpper === "SCHEDULED") && (
-                <div className="mt-3 pl-6.5">
-                  <select
+                <div className="mt-3 pl-6.5" onClick={(e) => e.stopPropagation()}>
+                  <SlotDropdown
                     value={selectedTimeSlot}
-                    onChange={(e) => {
-                      e.stopPropagation();
-                      const chosenVal = e.target.value;
-                      const matched = slots.find(
-                        (s) =>
-                          String(s.value || s.label) === String(chosenVal) ||
-                          String(s.slot_id) === String(chosenVal)
-                      );
-                      const sId = matched?.slot_id != null ? Number(matched.slot_id) : null;
-                      const sName = matched?.label || matched?.value || chosenVal;
-                      if (onSelectTimeSlot) {
-                        onSelectTimeSlot(sName, sId);
-                      }
+                    slots={slots}
+                    onChange={(slotVal, slotId) => {
+                      if (onSelectTimeSlot) onSelectTimeSlot(slotVal, slotId);
                       onSelectDeliveryOption(typeLower, feeNum);
                     }}
-                    onClick={(e) => e.stopPropagation()}
-                    className="w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs text-gray-700 focus:border-[#046a38] focus:outline-none focus:ring-1 focus:ring-[#046a38] shadow-xs"
-                  >
-                    <option value="">Select Delivery Slot</option>
-                    {slots.length > 0 ? (
-                      <>
-                        {todaySlots.length > 0 && (
-                          <optgroup label="Today">
-                            {todaySlots.map((slot) => {
-                              const val = slot.value || slot.label;
-                              const lbl = slot.label || slot.value;
-                              return (
-                                <option
-                                  key={slot.slot_id ? `today-${slot.slot_id}` : val}
-                                  value={val}
-                                >
-                                  {lbl}
-                                </option>
-                              );
-                            })}
-                          </optgroup>
-                        )}
-                        {tomorrowSlots.length > 0 && (
-                          <optgroup label="Tomorrow">
-                            {tomorrowSlots.map((slot) => {
-                              const val = slot.value || slot.label;
-                              const lbl = slot.label || slot.value;
-                              return (
-                                <option
-                                  key={slot.slot_id ? `tomorrow-${slot.slot_id}` : val}
-                                  value={val}
-                                >
-                                  {lbl}
-                                </option>
-                              );
-                            })}
-                          </optgroup>
-                        )}
-                        {otherSlots.map((slot) => {
-                          const val = slot.value || slot.label;
-                          const lbl = slot.label || slot.value;
-                          return (
-                            <option
-                              key={slot.slot_id || val}
-                              value={val}
-                            >
-                              {lbl}
-                            </option>
-                          );
-                        })}
-                      </>
-                    ) : (
-                      <>
-                        <option value="Today: 04:00 PM - 06:00 PM">
-                          Today: 04:00 PM - 06:00 PM
-                        </option>
-                        <option value="Today: 06:00 PM - 08:00 PM">
-                          Today: 06:00 PM - 08:00 PM
-                        </option>
-                        <option value="Tomorrow: 08:00 AM - 10:00 AM">
-                          Tomorrow: 08:00 AM - 10:00 AM
-                        </option>
-                        <option value="Tomorrow: 10:00 AM - 12:00 PM">
-                          Tomorrow: 10:00 AM - 12:00 PM
-                        </option>
-                        <option value="Tomorrow: 04:00 PM - 06:00 PM">
-                          Tomorrow: 04:00 PM - 06:00 PM
-                        </option>
-                        <option value="Tomorrow: 06:00 PM - 08:00 PM">
-                          Tomorrow: 06:00 PM - 08:00 PM
-                        </option>
-                      </>
-                    )}
-                  </select>
+                  />
                 </div>
               )}
 

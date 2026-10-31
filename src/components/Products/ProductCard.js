@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import useStore from "../../store/useStore";
@@ -6,6 +6,84 @@ import WishlistButton from "./WishlistButton";
 import usePincodeCheck from "../../utils/usePincodeCheck";
 import { getProductPath } from "../../utils/productSlug";
 import { FaShoppingCart, FaTimes } from "react-icons/fa";
+import { getActivePincode } from "../../utils/location";
+
+/* ─── Compact Notify Me (inline inside ProductCard) ─────────────────────────
+ * A self-contained bell button that talks to the notifyMeSlice directly.
+ * Kept intentionally compact to fit inside the 2-col action row.
+ */
+const CompactNotifyMe = ({ productId, variantId, pincode, isAuthenticated, openAuthModal }) => {
+  const { notifyMeStatus, fetchNotifyMeStatus, registerNotifyMe, removeNotifyMe } = useStore();
+  const key = `${productId}_${variantId}`;
+  const status = notifyMeStatus[key] ?? 'idle';
+  const hasFetched = useRef(false);
+
+  useEffect(() => {
+    if (!isAuthenticated || !productId || !variantId || hasFetched.current) return;
+    hasFetched.current = true;
+    fetchNotifyMeStatus({ product_id: productId, product_variant_id: variantId, pincode });
+  }, [isAuthenticated, productId, variantId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Re-fetch on variant change
+  useEffect(() => {
+    if (!isAuthenticated || !productId || !variantId) return;
+    hasFetched.current = false;
+    fetchNotifyMeStatus({ product_id: productId, product_variant_id: variantId, pincode });
+    hasFetched.current = true;
+  }, [productId, variantId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const isLoading = status === 'loading';
+  const isRegistered = status === 'registered';
+
+  const handleClick = async (e) => {
+    e.stopPropagation();
+    if (!isAuthenticated) {
+      toast('Login to get notified when back in stock', { icon: '🔔', id: 'auth-notify-card' });
+      if (openAuthModal) openAuthModal();
+      return;
+    }
+    if (isRegistered) {
+      const res = await removeNotifyMe({ product_id: productId, product_variant_id: variantId });
+      if (res.success) toast.success('Stock alert removed.', { id: 'notify-remove' });
+      else toast.error(res.message || 'Failed to remove alert.', { id: 'notify-remove-err' });
+    } else {
+      const res = await registerNotifyMe({ product_id: productId, product_variant_id: variantId, pincode });
+      if (res.success) toast.success("🔔 We'll notify you when it's back!", { id: 'notify-success', duration: 4000 });
+      else toast.error(res.message || 'Could not register. Try again.', { id: 'notify-err' });
+    }
+  };
+
+  return (
+    <button
+      id={`notify-me-card-${productId}-${variantId}`}
+      type="button"
+      onClick={handleClick}
+      disabled={isLoading}
+      aria-label={isRegistered ? 'Remove stock alert' : 'Notify me when back in stock'}
+      className={`col-span-2 flex w-full items-center justify-center gap-2 rounded-full py-2 text-xs font-bold shadow-sm transition-all duration-200 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 ${
+        isRegistered
+          ? 'border-2 border-amber-400 bg-amber-50 text-amber-700 hover:bg-amber-100'
+          : 'border-2 border-violet-500 bg-white text-violet-700 hover:bg-violet-50'
+      }`}
+    >
+      {isLoading ? (
+        <svg className="h-3.5 w-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4l3-3-3-3v4a8 8 0 100 16v-4l-3 3 3 3v-4a8 8 0 01-8-8z" />
+        </svg>
+      ) : isRegistered ? (
+        <svg className="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9.172 9.172A4 4 0 0115 12v3m-6.586-6.586A4 4 0 008 12v3l-2 2h10M3 3l18 18M10 17a2 2 0 104 0" />
+        </svg>
+      ) : (
+        <svg className="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 10-12 0v3.159c0 .538-.214 1.055-.595 1.437L4 17h5m6 0a3 3 0 11-6 0" />
+        </svg>
+      )}
+      <span>{isLoading ? 'Checking…' : isRegistered ? 'Remove Alert' : '🔔 Notify Me'}</span>
+    </button>
+  );
+};
 
 const getVariantKey = (variant) =>
   String(
@@ -51,20 +129,35 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
   const addToCart = useStore((s) => s.addToCart);
   const incrementItem = useStore((s) => s.incrementItem);
   const decrementItem = useStore((s) => s.decrementItem);
+  const isAuthenticated = useStore((s) => s.isAuthenticated);
+  const openAuthModal = useStore((s) => s.openAuthModal);
 
   const navigate = useNavigate();
   const [imgErr, setImgErr] = useState(false);
   const [adding, setAdding] = useState(false);
   const [showAllVariants, setShowAllVariants] = useState(false);
-  const [pincode, setPincode] = useState("");
   const defaultPincode = useStore((s) => {
-    const defaultAddress =
-      s.user_addresses?.find((address) => address.is_default) ??
-      s.user_addresses?.[0];
-    return defaultAddress?.pincode || "";
+    return getActivePincode(s) || "";
   });
+  const [pincode, setPincode] = useState(defaultPincode);
+  const previousDefaultPincode = useRef(String(defaultPincode || "").trim());
+  useEffect(() => {
+    const nextDefault = String(defaultPincode || "").trim();
+    if (nextDefault) {
+      setPincode((current) =>
+        !current || current === previousDefaultPincode.current ? nextDefault : current,
+      );
+    }
+    previousDefaultPincode.current = nextDefault;
+  }, [defaultPincode]);
   const productId = product?.id ?? product?.product_id;
-  const { status: pincodeStatus, productAvailability } = usePincodeCheck(pincode, productId);
+  // Note: selectedVariant is declared below (useMemo), so we cannot reference it here.
+  // We pass null for variantId; variant-level stock is read directly from selectedVariant.stock_status.
+  const { status: pincodeStatus, message: pincodeMessage, productAvailability, stockLevel, availableStock } = usePincodeCheck(
+    pincode,
+    productId,
+    null,
+  );
   const variants = React.useMemo(
     () => (Array.isArray(product?.variants) ? product.variants : []),
     [product?.variants]
@@ -242,7 +335,44 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
   const isServiceable    = pincodeStatus === "serviceable";
   const isNotServiceable = pincodeStatus === "not_serviceable" || pincodeStatus === "error";
   const isCheckingPin    = pincodeStatus === "checking";
-  const isOutOfStock     = isServiceable && productAvailability?.product_available === false;
+  const isPincodeOOS     = isServiceable && productAvailability?.product_available === false;
+
+  // Global OOS: from API is_in_stock / stock_status / is_out_of_stock (no pincode needed)
+  const isProductGloballyOOS =
+    product.is_out_of_stock === true ||
+    product.is_in_stock === false ||
+    product.stock_status === "OUT_OF_STOCK" ||
+    product.inStock === false ||
+    (product.available_stock !== undefined && product.available_stock !== null && Number(product.available_stock) === 0);
+
+  // Variant-level OOS: selected variant's own stock fields
+  const isVariantOOS =
+    selectedVariant?.is_out_of_stock === true ||
+    selectedVariant?.is_in_stock === false ||
+    selectedVariant?.stock_status === "OUT_OF_STOCK" ||
+    (selectedVariant?.available_stock !== undefined && selectedVariant?.available_stock !== null && Number(selectedVariant?.available_stock) === 0);
+
+  // Combined OOS: product is OOS if globally OOS, variant OOS, or pincode-based OOS
+  const isOutOfStock = isProductGloballyOOS || isVariantOOS || isPincodeOOS;
+
+  // ── Granular stock-level helpers (from location-aware API) ──────────────────
+  // Use pincode-resolved stock first; fall back to product-level stock fields.
+  const resolvedStockStatus = stockLevel ?? productAvailability?.stock_status ??
+    selectedVariant?.stock_status ?? product.stock_status ?? null;
+  const resolvedAvailableStock = availableStock ?? productAvailability?.available_stock ??
+    selectedVariant?.available_stock ?? product.available_stock ?? null;
+  const isLowStock     = !isOutOfStock && resolvedStockStatus === 'LOW_STOCK';     // 1-5 units
+  const isLimitedStock = !isOutOfStock && resolvedStockStatus === 'LIMITED_STOCK'; // 6-10 units
+  const isInStock      = !isOutOfStock && resolvedStockStatus === 'IN_STOCK';      // >10 units
+
+  // For Notify Me: we need variant ID (fallback to first variant)
+  const notifyVariantId =
+    selectedVariant?.product_variant_id ??
+    selectedVariant?.variant_id ??
+    selectedVariant?.id ??
+    variants[0]?.product_variant_id ??
+    variants[0]?.variant_id ??
+    null;
 
   const pinInputBorder = isPincodeComplete
     ? isServiceable && !isOutOfStock
@@ -306,9 +436,11 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
   return (
     <div
       onClick={handleCardClick}
-      className={`group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition-[box-shadow,transform,border-color] duration-300 hover:-translate-y-1 hover:border-[#00a859]/30 hover:shadow-xl ${
-        compact ? "min-w-[200px] max-w-[200px] sm:min-w-0 sm:max-w-none" : ""
-      }`}
+      className={`group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border bg-white shadow-sm transition-[box-shadow,transform,border-color] duration-300 ${
+        isOutOfStock
+          ? 'border-gray-200 opacity-90'
+          : 'border-gray-200 hover:-translate-y-1 hover:border-[#00a859]/30 hover:shadow-xl'
+      } ${compact ? 'min-w-[200px] max-w-[200px] sm:min-w-0 sm:max-w-none' : ''}`}
     >
       {/* ── Image area ── */}
       <div className="relative overflow-hidden bg-white">
@@ -332,6 +464,14 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
 
         {/* Product image */}
         <div className="relative aspect-square w-full overflow-hidden p-3 sm:p-4 flex items-center justify-center">
+          {/* Out-of-stock overlay on image */}
+          {isOutOfStock && (
+            <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/60 backdrop-blur-[1px]">
+              <span className="rounded-full bg-gray-800/80 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white shadow">
+                Out of Stock
+              </span>
+            </div>
+          )}
           {product.image && !imgErr ? (
             <img
               src={product.image}
@@ -359,7 +499,7 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
           {product.name}
         </h3>
         {showLocalizedNames && localizedNames.length > 0 && (
-          <p className="mb-1.5 line-clamp-1 text-[11px] leading-tight text-gray-500">
+          <p className="mb-1.5 line-clamp-1 text-[11px] leading-relaxed py-0.5 text-gray-500">
             {localizedNames.join(" / ")}
           </p>
         )}
@@ -378,7 +518,8 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
         {variants.length > 1 && (
           <div
             onClick={(e) => e.stopPropagation()}
-            className="mb-2.5 flex flex-wrap items-center gap-1"
+            className="mb-2.5 -mx-0.5 flex flex-nowrap overflow-x-auto gap-1 pt-3 pb-0.5 px-0.5 sm:flex-wrap sm:overflow-visible sm:pt-3"
+            style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
           >
             {visibleVariants.map((variant) => {
               const variantKey = getVariantKey(variant);
@@ -398,18 +539,18 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
                   key={variantKey}
                   type="button"
                   onClick={() => setSelectedVariantKey(variantKey)}
-                  className={`relative flex flex-col items-center rounded-lg border-2 px-1.5 pt-2.5 pb-1 text-center transition-all min-w-[46px] sm:min-w-[54px] ${
+                  className={`relative flex shrink-0 flex-col items-center rounded-lg px-1.5 pt-2 pb-1 text-center transition-all w-[52px] sm:w-auto sm:min-w-[54px] ${
                     isSelected
-                      ? "border-[#00a859] bg-white shadow-sm"
+                      ? "border-[3px] border-[#00a859] bg-white shadow-sm"
                       : variantInCart
-                        ? "border-emerald-300 bg-emerald-50"
-                        : "border-gray-700 bg-white hover:border-gray-900"
+                        ? "border border-emerald-300 bg-emerald-50"
+                        : "border border-gray-400 bg-white hover:border-gray-600"
                   }`}
                   aria-pressed={isSelected}
                 >
                   {/* Discount % badge */}
                   {vDiscPct > 0 && (
-                    <span className="absolute -top-2 left-1/2 -translate-x-1/2 rounded-full bg-[#f97316] px-1.5 py-0 text-[8px] font-extrabold text-white shadow whitespace-nowrap">
+                    <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full bg-[#f97316] px-1.5 py-0 text-[8px] font-extrabold text-white shadow whitespace-nowrap">
                       {vDiscPct}%
                     </span>
                   )}
@@ -419,7 +560,7 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
                       {variantCartItem.quantity}
                     </span>
                   )}
-                  <span className="text-[9px] font-bold text-gray-700 leading-tight">
+                  <span className="w-full truncate text-[9px] font-bold text-gray-700 leading-tight">
                     {getVariantLabel(variant) || "Variant"}
                   </span>
                   <span className="text-[10px] font-extrabold text-gray-900 leading-tight mt-0.5">
@@ -438,10 +579,10 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
               <button
                 type="button"
                 onClick={() => setShowAllVariants((prev) => !prev)}
-                className="rounded-md border border-dashed border-gray-300 bg-gray-50 px-1.5 py-0.5 text-[10px] font-bold text-gray-500 transition-colors hover:border-[#00a859] hover:text-[#00a859]"
+                className="shrink-0 self-center rounded-md border border-dashed border-gray-300 bg-gray-50 px-1.5 py-0.5 text-[10px] font-bold text-gray-500 transition-colors hover:border-[#00a859] hover:text-[#00a859] whitespace-nowrap"
                 title={showAllVariants ? "Show fewer" : `${variants.length - 3} more`}
               >
-                {showAllVariants ? "Less" : `${variants.length - 3}+`}
+                {showAllVariants ? "Less" : `${variants.length - 3}+ more`}
               </button>
             )}
           </div>
@@ -478,18 +619,44 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
             </div>
           )}
 
-          {/* Result */}
-          {isPincodeComplete && !isCheckingPin && (
+          {/* Result: show pincode-based result OR global OOS message */}
+          {((isPincodeComplete && !isCheckingPin) || isProductGloballyOOS) && (
             <div className="mt-1">
-              {isServiceable && !isOutOfStock ? (
+              {/* Global OOS from API — show even without pincode */}
+              {isProductGloballyOOS && !isPincodeComplete ? (
+                <span className="flex items-center gap-1 text-[10px] font-bold">
+                  <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 border-amber-500 text-amber-500">
+                    <svg className="h-2.5 w-2.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01" />
+                    </svg>
+                  </span>
+                  <span className="text-amber-600">Currently Out of Stock</span>
+                </span>
+              ) : isServiceable && !isOutOfStock ? (
                 <span className="flex items-center gap-1 text-[10px] font-bold">
                   <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 border-[#00a859] text-[#00a859]">
                     <svg className="h-2.5 w-2.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                     </svg>
                   </span>
-                  <span className="text-[#00a859]">Hurry!</span>
-                  <span className="text-[#f97316]">Limited Stock Available</span>
+                  {isLowStock && resolvedAvailableStock !== null ? (
+                    <>
+                      <span className="text-red-600">Only {resolvedAvailableStock} left!</span>
+                      <span className="ml-0.5 rounded-full bg-red-100 px-1.5 py-0 text-[9px] font-extrabold text-red-700">LOW STOCK</span>
+                    </>
+                  ) : isLimitedStock ? (
+                    <>
+                      <span className="text-[#00a859]">Hurry!</span>
+                      <span className="text-[#f97316]">Limited Stock Available</span>
+                    </>
+                  ) : isInStock ? (
+                    <span className="text-[#00a859]">In Stock</span>
+                  ) : (
+                    <>
+                      <span className="text-[#00a859]">Hurry!</span>
+                      <span className="text-[#f97316]">Limited Stock Available</span>
+                    </>
+                  )}
                 </span>
               ) : isOutOfStock ? (
                 <span className="flex items-center gap-1 text-[10px] font-bold">
@@ -505,7 +672,7 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
                   <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 border-red-500 text-red-500">
                     <FaTimes className="h-2 w-2" />
                   </span>
-                  <span className="text-red-500">Sorry! Delivery Service Not Available in Your Area.</span>
+                  <span className="text-red-500">{pincodeMessage || "Sorry! Delivery Service Not Available in Your Area."}</span>
                 </span>
               ) : null}
             </div>
@@ -514,54 +681,86 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
 
         {/* ── Action buttons ── */}
         <div className="mt-auto grid grid-cols-2 gap-1.5">
-          {cartItem ? (
-            <div
-              className="flex items-center justify-between rounded-full border-2 border-[#00a859] bg-white px-1 py-1 text-[#00a859]"
-              onClick={(e) => e.stopPropagation()}
-              aria-label={`${product.name} quantity`}
-            >
-              <button
-                type="button"
-                onClick={handleDecrement}
-                disabled={adding}
-                aria-label={`Decrease ${product.name} quantity`}
-                className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-sm font-black shadow-sm transition hover:bg-emerald-50 disabled:opacity-45"
-              >
-                -
-              </button>
-              <span className="min-w-4 text-center text-xs font-black">{cartItem.quantity}</span>
-              <button
-                type="button"
-                onClick={handleIncrement}
-                disabled={adding}
-                aria-label={`Increase ${product.name} quantity`}
-                className="flex h-6 w-6 items-center justify-center rounded-full bg-[#00a859] text-sm font-black text-white shadow-sm transition hover:bg-[#00924c] disabled:opacity-45"
-              >
-                +
-              </button>
-            </div>
-          ) : (
-            <button
-              onClick={handleAddToCart}
-              disabled={adding || product.inStock === false || isOutOfStock}
-              className="flex items-center justify-center gap-1 rounded-full border-2 border-[#00a859] bg-white py-1.5 text-xs font-bold text-[#00a859] transition-all hover:bg-[#00a859] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {adding ? (
-                <svg className="h-3.5 w-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+          {isOutOfStock ? (
+            /* ── Out-of-stock: show Notify Me spanning full width ── */
+            <>
+              {/* "Out of Stock" label row */}
+              <div className="col-span-2 flex items-center justify-center gap-1.5 rounded-full bg-gray-100 py-1 text-[11px] font-bold text-gray-500">
+                <svg className="h-3 w-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
                 </svg>
-              ) : <FaShoppingCart className="h-3.5 w-3.5" aria-hidden="true" />}
-              {adding ? "" : isOutOfStock ? "Out of Stock" : "Cart"}
-            </button>
+                Out of Stock
+              </div>
+              {/* Notify Me button */}
+              <CompactNotifyMe
+                productId={productId}
+                variantId={notifyVariantId}
+                pincode={pincode || ""}
+                isAuthenticated={isAuthenticated}
+                openAuthModal={openAuthModal}
+              />
+            </>
+          ) : cartItem ? (
+            /* ── In Cart: qty stepper + Buy Now ── */
+            <>
+              <div
+                className="flex items-center justify-between rounded-full border-2 border-[#00a859] bg-white px-1 py-1 text-[#00a859]"
+                onClick={(e) => e.stopPropagation()}
+                aria-label={`${product.name} quantity`}
+              >
+                <button
+                  type="button"
+                  onClick={handleDecrement}
+                  disabled={adding}
+                  aria-label={`Decrease ${product.name} quantity`}
+                  className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-sm font-black shadow-sm transition hover:bg-emerald-50 disabled:opacity-45"
+                >
+                  -
+                </button>
+                <span className="min-w-4 text-center text-xs font-black">{cartItem.quantity}</span>
+                <button
+                  type="button"
+                  onClick={handleIncrement}
+                  disabled={adding}
+                  aria-label={`Increase ${product.name} quantity`}
+                  className="flex h-6 w-6 items-center justify-center rounded-full bg-[#00a859] text-sm font-black text-white shadow-sm transition hover:bg-[#00924c] disabled:opacity-45"
+                >
+                  +
+                </button>
+              </div>
+              <button
+                onClick={handleBuyNow}
+                disabled={adding}
+                className="flex items-center justify-center rounded-full bg-[#00a859] py-1.5 text-xs font-bold text-white shadow-sm transition-all hover:bg-[#00924c] hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Buy Now
+              </button>
+            </>
+          ) : (
+            /* ── Normal: Add to Cart + Buy Now ── */
+            <>
+              <button
+                onClick={handleAddToCart}
+                disabled={adding}
+                className="flex items-center justify-center gap-1 rounded-full border-2 border-[#00a859] bg-white py-1.5 text-xs font-bold text-[#00a859] transition-all hover:bg-[#00a859] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {adding ? (
+                  <svg className="h-3.5 w-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+                  </svg>
+                ) : <FaShoppingCart className="h-3.5 w-3.5" aria-hidden="true" />}
+                {adding ? "" : "Cart"}
+              </button>
+              <button
+                onClick={handleBuyNow}
+                disabled={adding}
+                className="flex items-center justify-center rounded-full bg-[#00a859] py-1.5 text-xs font-bold text-white shadow-sm transition-all hover:bg-[#00924c] hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Buy Now
+              </button>
+            </>
           )}
-          <button
-            onClick={handleBuyNow}
-            disabled={adding || product.inStock === false || isOutOfStock}
-            className="flex items-center justify-center rounded-full bg-[#00a859] py-1.5 text-xs font-bold text-white shadow-sm transition-all hover:bg-[#00924c] hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Buy Now
-          </button>
         </div>
       </div>
     </div>

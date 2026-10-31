@@ -6,7 +6,7 @@ export const EMPTY_FORM = {
 export const ADDRESS_TYPES = ['Home', 'Work', 'Other'];
 export const REQUIRED = ['name', 'mobile', 'email', 'address', 'pincode', 'city', 'state'];
 export const SERVICEABLE_PINCODES = ['411028', '411023'];
-export const MAX_ADDRESS_LENGTH = 30;
+export const MAX_ADDRESS_LENGTH = 50;
 
 export const validateField = (name, value) => {
   switch (name) {

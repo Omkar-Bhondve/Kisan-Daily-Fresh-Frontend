@@ -6,20 +6,28 @@ import 'swiper/css';
 import 'swiper/css/navigation';
 import ProductCard from './ProductCard';
 import Loader from '../Loader';
+import useStore from '../../store/useStore';
 import { buildApiUrl } from '../../utils/api';
 import { normalizeProductCard } from '../../utils/normalizeProductCard';
+import { getActivePincode } from '../../utils/location';
 
 const TopPriorityProducts = () => {
   const navigate = useNavigate();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const userLocation = useStore((s) => s.userLocation);
+  const activePincode = userLocation?.pincode || getActivePincode();
 
   useEffect(() => {
     let alive = true;
     const fetch_ = async () => {
       setLoading(true);
       try {
-        const res = await fetch(buildApiUrl('/api/v1/customer/products/top-priority?limit=10'), {
+        const params = new URLSearchParams({ limit: '10' });
+        if (activePincode) {
+          params.set('pincode', String(activePincode));
+        }
+        const res = await fetch(buildApiUrl(`/api/v1/customer/products/top-priority?${params.toString()}`), {
           headers: { 'Content-Type': 'application/json' },
         });
         const json = await res.json();
@@ -33,7 +41,7 @@ const TopPriorityProducts = () => {
     };
     fetch_();
     return () => { alive = false; };
-  }, []);
+  }, [activePincode]);
 
   if (!loading && products.length === 0) return null;
 

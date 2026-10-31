@@ -126,12 +126,22 @@ const DetailModal = ({
             ))}
           </div>
 
-          {(detail.address || detail.city || detail.pincode) && (
+          {(detail.address || detail.city || detail.pincode || detail.name || detail.customer_name || detail.mobile || detail.phone) && (
             <div className="rounded-xl bg-primary-50 px-4 py-3">
               <p className="text-xs font-bold uppercase tracking-wide text-primary-600">
                 Delivery Address
               </p>
-              <p className="mt-1 text-sm font-bold text-gray-800">
+              {(detail.name || detail.customer_name || detail.recipient_name || detail.mobile || detail.phone || detail.customer_mobile) && (
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 text-sm font-bold text-gray-900">
+                  <span>{detail.name || detail.customer_name || detail.recipient_name}</span>
+                  {(detail.mobile || detail.phone || detail.customer_mobile) && (
+                    <span className="font-semibold text-gray-600">
+                      • {detail.mobile || detail.phone || detail.customer_mobile}
+                    </span>
+                  )}
+                </div>
+              )}
+              <p className="mt-0.5 text-sm font-semibold text-gray-800">
                 {[detail.address, detail.city, detail.state, detail.pincode]
                   .filter(Boolean)
                   .join(", ")}

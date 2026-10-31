@@ -10,6 +10,7 @@ import CartAddressCard from "./components/CartAddressCard";
 import CartDeliveryOptions from "./components/CartDeliveryOptions";
 import CartProductsList from "./components/CartProductsList";
 import CartBillingSummary from "./components/CartBillingSummary";
+import CartCouponPanel from "./components/CartCouponPanel";
 import CartStickyFooter from "./components/CartStickyFooter";
 
 const CartPage = () => {
@@ -43,9 +44,7 @@ const CartPage = () => {
     checkCartStock,
   } = useStore();
 
-  const [deliveryOption, setDeliveryOption] = useState(
-    locationState.deliveryOption || "express"
-  );
+  const [deliveryOption, setDeliveryOption] = useState("");
   const [selectedTimeSlot, setSelectedTimeSlot] = useState(
     locationState.selectedTimeSlot || ""
   );
@@ -56,6 +55,10 @@ const CartPage = () => {
     locationState.selectedAddressId || selected_address_id || null
   );
   const [checkingStock, setCheckingStock] = useState(false);
+
+  const handleSelectDeliveryOption = (typeLower, feeNum) => {
+    setDeliveryOption(typeLower);
+  };
 
   const handleSelectTimeSlot = (slotName, slotId) => {
     setSelectedTimeSlot(slotName);
@@ -68,51 +71,36 @@ const CartPage = () => {
   // cart_meta.delivery_fee and cart_meta.total_amount come straight from the API response
   const activeDeliveryFee = parseFloat(cart_meta?.delivery_fee ?? 0);
   const activeTotalAmount = parseFloat(cart_meta?.total_amount ?? 0);
+  const selectedDeliveryOption = deliveryOption;
 
   const hasMountedRef = useRef(false);
-  // Track the last delivery type we explicitly sent to the API
-  // so we don't re-fetch when cart_meta syncs the confirmed type back
+  // Track the last delivery type sent to the API so we avoid duplicate fetches.
   const lastFetchedDeliveryTypeRef = useRef(null);
-
-  // Sync local deliveryOption state with what the API confirmed as selected_delivery_type
-  // but only if it differs — avoids triggering the deliveryOption effect below
-  useEffect(() => {
-    if (cart_meta?.selected_delivery_type) {
-      const confirmed = String(cart_meta.selected_delivery_type).toLowerCase();
-      if (confirmed !== deliveryOption) {
-        // Update the ref so the deliveryOption effect knows this isn't a user change
-        lastFetchedDeliveryTypeRef.current = confirmed;
-        setDeliveryOption(confirmed);
-      }
-    }
-  }, [cart_meta?.selected_delivery_type]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (isAuthenticated) {
       if (is_guest_cart) {
         mergeGuestCartOnLogin();
       } else {
-        fetchCart(null, deliveryOption);
+        fetchCart(null, deliveryOption || null, selectedAddressId);
       }
       if (typeof fetchUserAddresses === "function") {
         fetchUserAddresses();
       }
     } else {
-      fetchCart(null, deliveryOption);
+      fetchCart(null, deliveryOption || null, selectedAddressId);
     }
     lastFetchedDeliveryTypeRef.current = deliveryOption;
     hasMountedRef.current = true;
   }, [isAuthenticated]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Re-fetch cart ONLY when user explicitly switches delivery type
-  // Skip: initial mount (handled above) and API sync-backs from cart_meta
+  // Re-fetch cart when the user switches delivery type.
   useEffect(() => {
     if (!hasMountedRef.current) return;
-    // If this change came from the API syncing back, skip re-fetch
     if (lastFetchedDeliveryTypeRef.current === deliveryOption) return;
     if (isAuthenticated && !is_guest_cart) {
       lastFetchedDeliveryTypeRef.current = deliveryOption;
-      fetchCart(activePincode || null, deliveryOption);
+      fetchCart(activePincode || null, deliveryOption, selectedAddressId);
     }
   }, [deliveryOption]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -171,8 +159,12 @@ const CartPage = () => {
       );
       return;
     }
-    if (deliveryOption === "scheduled" && !selectedTimeSlot) {
+    if (selectedDeliveryOption === "scheduled" && !selectedTimeSlot) {
       toast.error("Please select a preferred time slot for scheduled delivery.");
+      return;
+    }
+    if (!selectedDeliveryOption) {
+      toast.error("Please select a delivery option to proceed.");
       return;
     }
 
@@ -314,7 +306,7 @@ const CartPage = () => {
 
     navigate("/checkout", {
       state: {
-        deliveryOption,
+        deliveryOption: selectedDeliveryOption,
         selectedTimeSlot,
         selectedTimeSlotId,
         selectedDeliveryFee: activeDeliveryFee,
@@ -327,7 +319,7 @@ const CartPage = () => {
     const id = addr.address_id ?? addr.id;
     setSelectedAddressId(id);
     setStoreSelectedAddressId?.(id);
-    if (addr.pincode) fetchCart(addr.pincode, deliveryOption);
+    if (addr.pincode) fetchCart(addr.pincode, selectedDeliveryOption, id);
   };
 
   const handleDeleteAddress = async (id) => {
@@ -354,8 +346,9 @@ const CartPage = () => {
 
   const handleAddNewAddress = (savedAddr) => {
     const fresh = useStore.getState().user_addresses;
-    const newlyAdded = savedAddr?.id
-      ? fresh.find((a) => String(a.address_id ?? a.id) === String(savedAddr.id))
+    const savedId = savedAddr?.address_id ?? savedAddr?.id;
+    const newlyAdded = savedId
+      ? fresh.find((a) => String(a.address_id ?? a.id) === String(savedId)) ?? fresh[fresh.length - 1]
       : fresh[fresh.length - 1];
     if (newlyAdded) handleSelectAddress(newlyAdded);
   };
@@ -489,15 +482,6 @@ const CartPage = () => {
             pincodeData={pincodeData}
           />
 
-          <CartDeliveryOptions
-            deliveryOption={deliveryOption}
-            onSelectDeliveryOption={setDeliveryOption}
-            selectedTimeSlot={selectedTimeSlot}
-            onSelectTimeSlot={handleSelectTimeSlot}
-            deliveryOptions={cart_meta?.delivery_options || []}
-            deliveryFee={activeDeliveryFee}
-          />
-
           <CartProductsList
             cart={cart}
             cartCount={cart_count}
@@ -509,11 +493,37 @@ const CartPage = () => {
             onClearCart={handleClearCart}
           />
 
+          <CartDeliveryOptions
+            deliveryOption={selectedDeliveryOption}
+            onSelectDeliveryOption={handleSelectDeliveryOption}
+            selectedTimeSlot={selectedTimeSlot}
+            onSelectTimeSlot={handleSelectTimeSlot}
+            deliveryOptions={cart_meta?.delivery_options || []}
+            deliveryFee={activeDeliveryFee}
+          />
+
+          <CartCouponPanel
+            subtotal={cart_meta?.subtotal ?? 0}
+            deliveryType={selectedDeliveryOption}
+            addressId={selectedAddressId}
+            isAuthenticated={isAuthenticated}
+            onRequireAuth={openAuthModal}
+            initialCode={locationState.couponCode}
+          />
+
           <CartBillingSummary
             subtotal={cart_meta?.subtotal ?? 0}
             taxAmount={cart_meta?.tax_amount ?? 0}
             deliveryFee={activeDeliveryFee}
+            discountAmount={cart_meta?.discount_amount ?? 0}
+            appliedCoupon={cart_meta?.applied_coupon}
             totalAmount={activeTotalAmount}
+            freeDeliveryMinAmount={cart_meta?.free_delivery_min_amount ?? 0}
+            amountNeededForFreeDelivery={cart_meta?.amount_needed_for_free_delivery ?? 0}
+            appliedLocation={cart_meta?.applied_location ?? null}
+            appliedPincode={cart_meta?.applied_pincode ?? null}
+            totalItems={cart_meta?.total_items ?? 0}
+            totalQuantity={cart_meta?.total_quantity ?? 0}
           />
         </div>
 

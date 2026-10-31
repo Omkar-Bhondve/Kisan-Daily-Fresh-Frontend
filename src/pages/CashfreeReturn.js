@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import useStore from "../store/useStore";
 import toast from "react-hot-toast";
 import { FaSpinner } from "react-icons/fa";
+import OrderConfirmed from "./Checkout/OrderConfirmed";
 
 /**
  * Step 11 — Cashfree Return URL handler
@@ -78,38 +79,7 @@ const CashfreeReturn = () => {
   }
 
   if (status === "success") {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-primary-50 to-white px-4">
-        <div className="w-full max-w-md text-center">
-          <div className="mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-primary-500 to-emerald-500 shadow-xl shadow-primary-500/40">
-            <svg className="h-12 w-12 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-            </svg>
-          </div>
-          <h1 className="mb-2 text-2xl font-extrabold text-gray-900">Payment Successful! 🎉</h1>
-          <p className="mb-1 text-gray-500">
-            Order <span className="font-bold text-gray-800">{order?.order_number ?? `#${orderId}`}</span> confirmed.
-          </p>
-          <p className="mb-8 text-sm text-gray-400">
-            Amount paid: <span className="font-semibold text-gray-700">₹{parseFloat(order?.total ?? 0).toFixed(2)}</span>
-          </p>
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <button
-              onClick={() => navigate("/account/orders")}
-              className="flex-1 rounded-2xl border-2 border-primary-600 py-3.5 text-sm font-bold text-primary-600 hover:bg-primary-50"
-            >
-              View Orders
-            </button>
-            <button
-              onClick={() => navigate("/products")}
-              className="flex-1 rounded-2xl bg-primary-600 py-3.5 text-sm font-bold text-white shadow-lg hover:bg-primary-700"
-            >
-              Continue Shopping
-            </button>
-          </div>
-        </div>
-      </div>
-    );
+    return <OrderConfirmed order={order} />;
   }
 
   // failed

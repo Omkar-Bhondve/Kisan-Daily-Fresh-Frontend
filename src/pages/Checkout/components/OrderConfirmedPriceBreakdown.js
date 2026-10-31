@@ -42,7 +42,7 @@ const OrderConfirmedPriceBreakdown = ({ order }) => {
 
           {discount > 0 && (
             <div className="flex justify-between text-[#046a38] font-medium">
-              <span>Discount</span>
+              <span>{order?.coupon_code ? `Coupon savings (${order.coupon_code})` : 'Discount'}</span>
               <span>- ₹{discount.toFixed(2)}</span>
             </div>
           )}

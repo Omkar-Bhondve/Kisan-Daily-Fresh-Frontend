@@ -128,12 +128,12 @@ const CategorySidebar = ({
           <input
             type="range"
             min="0"
-            max="500"
+            max="1000"
             value={priceRange[1]}
             onChange={(e) => setPriceRange([0, parseInt(e.target.value, 10)])}
             className="h-2 w-full cursor-pointer appearance-none rounded-lg bg-gray-200 accent-[#2E7B52]"
           />
-          <div className={`flex gap-2 ${mobileMode ? 'flex-row' : 'flex-col sm:flex-row'}`}>
+          <div className={`flex gap-2 ${mobileMode ? 'flex-row' : 'flex-col sm:flex-row'} flex-wrap`}>
             <button
               onClick={() => setPriceRange([0, 50])}
               className="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm hover:bg-gray-50"
@@ -145,6 +145,12 @@ const CategorySidebar = ({
               className="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm hover:bg-gray-50"
             >
               Under Rs 100
+            </button>
+            <button
+              onClick={() => setPriceRange([0, 500])}
+              className="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm hover:bg-gray-50"
+            >
+              Under Rs 500
             </button>
           </div>
         </div>

@@ -76,7 +76,7 @@ const OrderSummary = ({ cart, cartMeta = {}, selectedDelivery = null, onDelivery
           <p className="text-xs text-gray-400 italic">No items</p>
         ) : (
           cart.map((item) => (
-            <div key={getItemKey(item)} className="flex items-center gap-3">
+            <div key={getItemKey(item)} className="flex items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gray-50">
                 {item.image ? (
                   <img src={item.image} alt={item.name} className="h-full w-full object-contain" />
@@ -85,15 +85,24 @@ const OrderSummary = ({ cart, cartMeta = {}, selectedDelivery = null, onDelivery
                 )}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold text-gray-800">{item.name}</p>
-                <p className="text-[11px] text-gray-400">
-                  x{item.quantity}
-                  {item.variant ? ` · ${item.variant}` : ''}
-                </p>
+                {/* Name gets full width — no truncation, wraps freely */}
+                <p className="text-xs font-semibold text-gray-800 leading-snug break-words">{item.name}</p>
+                <div className="mt-0.5 flex items-center justify-between gap-2">
+                  <p className="text-[11px] text-gray-400">
+                    x{item.quantity}
+                    {(() => {
+                      if (typeof item.variant === 'string' && item.variant.trim()) return ` · ${item.variant.trim()}`;
+                      const vn = item.variant_name ?? '';
+                      const un = item.unit_name ?? item.variant_unit ?? '';
+                      const label = `${vn} ${un}`.trim();
+                      return label ? ` · ${label}` : '';
+                    })()}
+                  </p>
+                  <p className="shrink-0 text-xs font-bold text-gray-800">
+                    {formatCurrency(lineTotal(item))}
+                  </p>
+                </div>
               </div>
-              <p className="shrink-0 text-xs font-bold text-gray-800">
-                {formatCurrency(lineTotal(item))}
-              </p>
             </div>
           ))
         )}

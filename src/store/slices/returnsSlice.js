@@ -2,9 +2,73 @@ import { apiFetch, buildApiUrl } from "../../utils/apiFetch";
 import { buildAssetUrl } from "../../utils/api";
 import { getCookie } from "../../utils/cookies";
 
+export const MAX_BANK_ACCOUNT_NUMBER_LENGTH = 18;
+export const MAX_BANK_IFSC_CODE_LENGTH = 11;
+export const MAX_BANK_ACCOUNT_HOLDER_LENGTH = 100;
+export const MAX_BANK_NAME_LENGTH = 100;
+export const MIN_UPI_ID_LENGTH = 3;
+export const MAX_UPI_ID_LENGTH = 100;
+export const MAX_OTHER_REASON_LENGTH = 500;
+
+const BANK_NAME_PATTERN = /^[\p{L}][\p{L}\s.-]*$/u;
+const UPI_ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9._-]*@[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
+
+export const getPersonNameValidationError = (value, label) => {
+  const name = String(value ?? "").trim();
+  if (name.length < 2 || name.length > MAX_BANK_ACCOUNT_HOLDER_LENGTH) {
+    return `${label} must be 2 to ${MAX_BANK_ACCOUNT_HOLDER_LENGTH} characters.`;
+  }
+  if (!BANK_NAME_PATTERN.test(name)) {
+    return `${label} can contain letters, spaces, periods, and hyphens only.`;
+  }
+  return null;
+};
+
+export const getUpiIdValidationError = (value) => {
+  const upiId = String(value ?? "").trim();
+  if (!upiId) return "Please enter your UPI ID.";
+  if (upiId.length < MIN_UPI_ID_LENGTH || upiId.length > MAX_UPI_ID_LENGTH || !UPI_ID_PATTERN.test(upiId)) {
+    return `UPI ID must be 3 to ${MAX_UPI_ID_LENGTH} characters in username@bankhandle format.`;
+  }
+  return null;
+};
+
+export const getBankTransferValidationError = ({
+  bank_account_number,
+  bank_ifsc_code,
+  bank_account_holder,
+  bank_name,
+}) => {
+  const accountNumber = String(bank_account_number ?? "").trim();
+  const ifscCode = String(bank_ifsc_code ?? "").trim();
+  const accountHolder = String(bank_account_holder ?? "").trim();
+  const name = String(bank_name ?? "").trim();
+
+  if (!accountNumber) return "Please enter your bank account number.";
+  if (!/^\d{1,18}$/.test(accountNumber)) {
+    return "Bank account number must contain 1 to 18 digits.";
+  }
+  if (!ifscCode) return "Please enter the IFSC code.";
+  if (!/^[A-Z]{4}0[A-Z0-9]{6}$/i.test(ifscCode)) {
+    return "IFSC code must be 4 letters, followed by 0, then 6 letters or digits.";
+  }
+  if (!accountHolder) return "Please enter the account holder name.";
+  const accountHolderError = getPersonNameValidationError(accountHolder, "Account holder name");
+  if (accountHolderError) return accountHolderError;
+  if (name) {
+    if (name.length < 2 || name.length > MAX_BANK_NAME_LENGTH) {
+      return `Bank name must be 2 to ${MAX_BANK_NAME_LENGTH} characters.`;
+    }
+    if (!BANK_NAME_PATTERN.test(name)) {
+      return "Bank name can contain letters, spaces, periods, and hyphens only.";
+    }
+  }
+  return null;
+};
+
 // ─── Reason codes → display labels ──────────────────────────────────────────
 export const RETURN_REASON_CODES = {
-  DAMAGED:       "Damaged Product",
+  DAMAGED_ITEM:  "Damaged Product",
   EXPIRED:       "Expired / Near Expiry",
   WRONG_ITEM:    "Wrong Item Delivered",
   MISSING_QTY:   "Missing Quantity",
@@ -13,52 +77,70 @@ export const RETURN_REASON_CODES = {
 };
 
 export const RETURN_TYPE_OPTIONS = [
-  { value: "REFUND",       label: "Refund to Original Payment" },
-  { value: "REPLACEMENT",  label: "Replacement" },
-  { value: "STORE_CREDIT", label: "Store Credit" },
+  { value: "RETURN", label: "Return & Refund" },
+];
+
+// ─── Refund preference options ────────────────────────────────────────────────
+export const REFUND_PREFERENCE_OPTIONS = [
+  { value: "WALLET",        label: "Customer Wallet",  description: "Instant credit to your KisanFresh wallet" },
+  { value: "BANK_TRANSFER", label: "Bank Transfer",    description: "NEFT/RTGS to your bank account (2-3 days)" },
+  { value: "UPI",           label: "UPI Transfer",     description: "Direct UPI transfer (usually instant)" },
 ];
 
 // ─── Status badge config ─────────────────────────────────────────────────────
 export const RETURN_STATUS_CONFIG = {
-  NEW:        { label: "Under Review",   bg: "bg-amber-50",   text: "text-amber-700",   border: "border-amber-200",   dot: "bg-amber-400"   },
-  PENDING:    { label: "Pending Review", bg: "bg-amber-50",   text: "text-amber-700",   border: "border-amber-200",   dot: "bg-amber-400"   },
-  APPROVED:   { label: "Approved",       bg: "bg-blue-50",    text: "text-blue-700",    border: "border-blue-200",    dot: "bg-blue-500"    },
-  PROCESSING: { label: "Processing",     bg: "bg-purple-50",  text: "text-purple-700",  border: "border-purple-200",  dot: "bg-purple-500"  },
-  REFUNDED:   { label: "Refunded",       bg: "bg-green-50",   text: "text-green-700",   border: "border-green-200",   dot: "bg-green-500"   },
-  REJECTED:   { label: "Rejected",       bg: "bg-red-50",     text: "text-red-700",     border: "border-red-200",     dot: "bg-red-400"     },
-  COMPLETED:  { label: "Completed",      bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200", dot: "bg-emerald-500" },
-  CANCELLED:  { label: "Cancelled",      bg: "bg-gray-50",    text: "text-gray-600",    border: "border-gray-200",    dot: "bg-gray-400"    },
+  UNDER_REVIEW:     { label: "Under Review",     bg: "bg-amber-50",   text: "text-amber-700",   border: "border-amber-200",   dot: "bg-amber-400"   },
+  NEW:              { label: "Under Review",     bg: "bg-amber-50",   text: "text-amber-700",   border: "border-amber-200",   dot: "bg-amber-400"   },
+  PENDING:          { label: "Pending Review",   bg: "bg-amber-50",   text: "text-amber-700",   border: "border-amber-200",   dot: "bg-amber-400"   },
+  APPROVED:         { label: "Approved",         bg: "bg-blue-50",    text: "text-blue-700",    border: "border-blue-200",    dot: "bg-blue-500"    },
+  PICKUP_SCHEDULED: { label: "Pickup Scheduled", bg: "bg-indigo-50",  text: "text-indigo-700",  border: "border-indigo-200",  dot: "bg-indigo-500"  },
+  PROCESSING:       { label: "Processing",       bg: "bg-purple-50",  text: "text-purple-700",  border: "border-purple-200",  dot: "bg-purple-500"  },
+  REFUNDED:         { label: "Refunded",         bg: "bg-green-50",   text: "text-green-700",   border: "border-green-200",   dot: "bg-green-500"   },
+  REJECTED:         { label: "Rejected",         bg: "bg-red-50",     text: "text-red-700",     border: "border-red-200",     dot: "bg-red-400"     },
+  COMPLETED:        { label: "Completed",        bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200", dot: "bg-emerald-500" },
+  CANCELLED:        { label: "Cancelled",        bg: "bg-gray-50",    text: "text-gray-600",    border: "border-gray-200",    dot: "bg-gray-400"    },
 };
 
 // ─── Normalize a return object from the real API shape ───────────────────────
-// Real API response fields (from GET /returns):
-//   return_request_id, return_request_number, order_id (string), status ("NEW"),
-//   return_type, requested_at, reasons [{code, label}], images [], ui_status, items_to_be_returned (string)
+// Real API response fields (from POST/GET /customer/orders/{id}/return):
+//   return_request_id, return_request_number, status ("UNDER_REVIEW"), status_label ("Under Review"),
+//   return_type ("REFUND"), requested_on, reasons [{code, label}], images [], items [],
+//   order: { order_id }, timeline, current_status_info, pickup_details, refund_information
 const normalizeReturn = (raw = {}) => ({
   ...raw,
   // IDs
   return_id:             raw.return_request_id    ?? raw.return_id    ?? raw.id,
   return_ref:            raw.return_request_number ?? raw.return_ref  ?? raw.reference ?? raw.return_number ?? null,
   // Order reference
-  order_id:              raw.order_id              ?? raw.order?.order_id,
-  order_number:          raw.order_number          ?? raw.order?.order_number ?? raw.order_id ?? "",
+  order_id:              raw.order?.order_id       ?? raw.order?.id ?? (typeof raw.order === "number" ? raw.order : null) ?? raw.order_id ?? raw.orderId ?? null,
+  order_number:          raw.order?.order_number   ?? raw.order_number ?? (raw.order?.order_id ? `#${raw.order.order_id}` : null) ?? (raw.order?.id ? `#${raw.order.id}` : null) ?? (raw.order_id ? `#${raw.order_id}` : "") ?? "",
   // Status — use server's raw status for logic, ui_status for display fallback
-  status:                (raw.status               ?? "NEW").toUpperCase(),
-  ui_status:             raw.ui_status             ?? null,
+  status:                (raw.status               ?? "UNDER_REVIEW").toUpperCase(),
+  ui_status:             raw.status_label          ?? raw.ui_status             ?? null,
+  status_label:          raw.status_label          ?? raw.ui_status             ?? "Under Review",
   // Return meta
   return_type:           raw.return_type           ?? "REFUND",
+  return_type_label:     raw.return_type_label     ?? "Return & Refund",
   // reasons is [{code, label}] — normalise to both formats for easy use
   reasons:               Array.isArray(raw.reasons) ? raw.reasons : [],
   reason_codes:          Array.isArray(raw.reasons)
                            ? raw.reasons.map((r) => r.code)
                            : (Array.isArray(raw.reason_codes) ? raw.reason_codes : []),
   notes:                 raw.notes                 ?? raw.note ?? "",
-  refund_amount:         parseFloat(raw.refund_amount ?? raw.amount ?? 0),
+  refund_amount:         parseFloat(raw.refund_information?.refund_amount ?? raw.refund_amount ?? raw.amount ?? 0),
+  refund_preference:     raw.refund_preference     ?? raw.refund_information?.refund_preference ?? null,
+  refund_information:    raw.refund_information    ?? null,
+  pickup_details:        raw.pickup_details        ?? null,
+  timeline:              raw.timeline              ?? null,
+  current_status_info:   raw.current_status_info   ?? null,
   // Dates
-  created_at:            raw.requested_at          ?? raw.created_at ?? new Date().toISOString(),
+  created_at:            raw.requested_on          ?? raw.requested_at          ?? raw.created_at ?? new Date().toISOString(),
   updated_at:            raw.updated_at             ?? raw.processed_at ?? null,
-  // Items — API returns a summary string "Tomato (null)" as items_to_be_returned
-  items_to_be_returned:  raw.items_to_be_returned  ?? null,
+  // Product-level details from return request responses.
+  return_items:          Array.isArray(raw.items) ? raw.items : (Array.isArray(raw.return_items) ? raw.return_items : []),
+  items_to_be_returned:  raw.items_to_be_returned ?? (Array.isArray(raw.items)
+    ? raw.items.map((item) => `${item.product_name ?? item.name ?? item.product?.name ?? "Product"} (x${item.quantity ?? 1})`).join(", ")
+    : null),
   // Images
   images: (raw.images ?? []).map((img) =>
     typeof img === "string"
@@ -68,8 +150,7 @@ const normalizeReturn = (raw = {}) => ({
 });
 
 // ─── multipart/form-data fetch ───────────────────────────────────────────────
-// The return API uses --form (multipart), not JSON. We cannot use apiFetch here
-// because it forces Content-Type: application/json. We use raw fetch instead.
+// Use multipart only for requests that contain uploaded images.
 const apiFetchForm = async (path, formData, method = "POST") => {
   const url = buildApiUrl(path);
   const token = getCookie("authToken");
@@ -164,40 +245,81 @@ export const createReturnsSlice = (set, get) => ({
 
   // ── 4. Create a new return request (multipart/form-data) ───────────────────
   // POST /api/v1/customer/orders/{order_id}/return
-  //
-  // Curl contract:
-  //   --form 'items="[{\"order_item_id\":342,\"quantity\":1}]"'
-  //   --form 'return_type="REFUND"'
-  //   --form 'reason_codes="[\"DAMAGED\",\"EXPIRED\"]"'
-  //   --form 'notes="Milk packet was leaking."'
-  //   --form 'images=@"/path/to/photo.jpg"'
   createReturnRequest: async ({
     order_id,
-    items,          // [{ order_item_id, quantity }]
-    return_type = "REFUND",
-    reason_codes,   // string[] e.g. ["DAMAGED", "EXPIRED"]
+    items,                  // [{ order_item_id, quantity, remark }]
+    return_type = "RETURN", // API now expects "RETURN"
+    reason_codes,           // string[] e.g. ["DAMAGED_ITEM", "QUALITY_ISSUE"]
     notes = "",
-    images = [],    // File[] from <input type="file" multiple>
+    images = [],            // File[] from <input type="file" multiple>
+    refund_preference = "WALLET", // "WALLET" | "BANK_TRANSFER" | "UPI"
+    bank_account_number,    // required when refund_preference === "BANK_TRANSFER"
+    bank_ifsc_code,         // required when refund_preference === "BANK_TRANSFER"
+    bank_account_holder,    // required when refund_preference === "BANK_TRANSFER"
+    bank_name,              // optional when refund_preference === "BANK_TRANSFER"
+    upi_id,                 // required when refund_preference === "UPI"
   }) => {
     set({ returns_loading: true, returns_error: null });
     try {
-      const fd = new FormData();
-
       const itemsArr = Array.isArray(items)
         ? items
         : [{ order_item_id: items?.order_item_id, quantity: items?.quantity ?? 1 }];
-      fd.append("items", JSON.stringify(itemsArr));
-
-      fd.append("return_type", return_type);
-
+      const normalizedItems = itemsArr.map((item) => ({
+        order_item_id: item.order_item_id ?? item.id,
+        quantity: Number(item.quantity ?? 1),
+        ...(typeof item.remark === "string" && item.remark.trim() ? { remark: item.remark.trim() } : {}),
+      }));
+      if (!order_id) throw new Error("Order ID is required to create a return request.");
+      if (!normalizedItems.length || normalizedItems.some((item) => !item.order_item_id || !Number.isInteger(item.quantity) || item.quantity < 1)) {
+        throw new Error("Select at least one valid product and quantity for this return.");
+      }
       const codesArr = Array.isArray(reason_codes) ? reason_codes : [reason_codes];
-      fd.append("reason_codes", JSON.stringify(codesArr));
 
-      if (notes?.trim()) fd.append("notes", notes.trim());
+      // ── Build the refund-method-specific fields ──────────────────────────
+      const refundFields = {};
+      if (refund_preference === "BANK_TRANSFER") {
+        const bankValidationError = getBankTransferValidationError({
+          bank_account_number,
+          bank_ifsc_code,
+          bank_account_holder,
+          bank_name,
+        });
+        if (bankValidationError) throw new Error(bankValidationError);
+        if (bank_account_number) refundFields.bank_account_number = bank_account_number;
+        if (bank_ifsc_code)      refundFields.bank_ifsc_code      = bank_ifsc_code;
+        if (bank_account_holder) refundFields.bank_account_holder = bank_account_holder;
+        if (bank_name)           refundFields.bank_name           = bank_name;
+      } else if (refund_preference === "UPI") {
+        const upiValidationError = getUpiIdValidationError(upi_id);
+        if (upiValidationError) throw new Error(upiValidationError);
+        refundFields.upi_id = String(upi_id).trim();
+      }
 
-      if (images?.length) images.forEach((file) => fd.append("images", file));
-
-      const json       = await apiFetchForm(`api/v1/customer/orders/${order_id}/return`, fd);
+      const path = `api/v1/customer/orders/${order_id}/return`;
+      let json;
+      if (images?.length) {
+        const fd = new FormData();
+        fd.append("items", JSON.stringify(normalizedItems));
+        fd.append("return_type", return_type);
+        fd.append("reason_codes", JSON.stringify(codesArr));
+        fd.append("refund_preference", refund_preference);
+        if (notes?.trim()) fd.append("notes", notes.trim());
+        Object.entries(refundFields).forEach(([k, v]) => fd.append(k, v));
+        images.forEach((file) => fd.append("images", file));
+        json = await apiFetchForm(path, fd);
+      } else {
+        json = await apiFetch(path, {
+          method: "POST",
+          body: {
+            items: normalizedItems,
+            return_type,
+            reason_codes: codesArr,
+            refund_preference,
+            ...(notes?.trim() ? { notes: notes.trim() } : {}),
+            ...refundFields,
+          },
+        });
+      }
       const returnData = normalizeReturn(json.data?.return ?? json.data ?? json);
 
       // Optimistically prepend to the list and set as active

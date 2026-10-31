@@ -53,8 +53,73 @@ const ProductFallback = ({ compact = false }) => (
   </div>
 );
 
+const isProductOutOfStock = (product) => {
+  if (!product) return false;
+  if (product.is_in_stock === false) return true;
+  if (product.stock_status === 'OUT_OF_STOCK') return true;
+  if (product.inStock === false) return true;
+  if (product.available_stock !== undefined && product.available_stock !== null && Number(product.available_stock) <= 0) return true;
+  return false;
+};
+
 const AddButton = React.memo(({ product, adding, onAddToCart, onIncrement, onDecrement, cartItem, variant = 'primary' }) => {
   const isLight = variant === 'light';
+  const isOutOfStock = isProductOutOfStock(product);
+  const notifyMeStatus = useStore((s) => s.notifyMeStatus);
+  const registerNotifyMe = useStore((s) => s.registerNotifyMe);
+  const removeNotifyMe = useStore((s) => s.removeNotifyMe);
+  const isAuthenticated = useStore((s) => s.isAuthenticated);
+  const openAuthModal = useStore((s) => s.openAuthModal);
+
+  const productId = getProductId(product);
+  const variantId = product.variants?.[0]?.product_variant_id ?? product.product_variant_id ?? product.variant_id ?? productId;
+  const key = `${productId}_${variantId}`;
+  const status = notifyMeStatus?.[key] ?? 'idle';
+  const isRegistered = status === 'registered';
+  const isLoading = status === 'loading';
+
+  const handleNotifyClick = async (e) => {
+    e.stopPropagation();
+    if (!isAuthenticated) {
+      toast('Login to get notified when back in stock', { icon: '🔔', id: 'auth-notify-deals' });
+      if (openAuthModal) openAuthModal();
+      return;
+    }
+    if (isRegistered) {
+      const res = await removeNotifyMe({ product_id: productId, product_variant_id: variantId });
+      if (res.success) toast.success('Stock alert removed.', { id: 'notify-deal-remove' });
+      else toast.error(res.message || 'Failed to remove alert.', { id: 'notify-deal-remove-err' });
+    } else {
+      const res = await registerNotifyMe({ product_id: productId, product_variant_id: variantId });
+      if (res.success) toast.success("🔔 We'll notify you when it's back!", { id: 'notify-deal-success', duration: 4000 });
+      else toast.error(res.message || 'Could not register. Try again.', { id: 'notify-deal-err' });
+    }
+  };
+
+  if (isOutOfStock) {
+    return (
+      <button
+        type="button"
+        onClick={handleNotifyClick}
+        disabled={isLoading}
+        className={
+          isLight
+            ? `flex flex-1 items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-bold shadow-lg transition-all ${
+                isRegistered
+                  ? 'border-2 border-amber-300 bg-amber-50 text-amber-800'
+                  : 'border-2 border-violet-400 bg-white text-violet-700 hover:bg-violet-50'
+              }`
+            : `flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-xs font-bold shadow-sm transition-all sm:text-sm ${
+                isRegistered
+                  ? 'border-2 border-amber-300 bg-amber-50 text-amber-800'
+                  : 'border-2 border-violet-500 bg-white text-violet-700 hover:bg-violet-50'
+              }`
+        }
+      >
+        <span>{isLoading ? 'Checking…' : isRegistered ? 'Remove Alert' : '🔔 Notify Me'}</span>
+      </button>
+    );
+  }
 
   if (cartItem) {
     return (

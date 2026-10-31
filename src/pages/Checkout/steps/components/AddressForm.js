@@ -2,7 +2,8 @@ import React, { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import useStore from "../../../../store/useStore";
 import usePincodeCheck from "../../../../utils/usePincodeCheck";
-import { ADDR_REQUIRED, EMPTY_ADDR, MAX_ADDRESS_LENGTH, validateAddr } from "../utils/addressValidation";
+import usePincodeLocation from "../../../../utils/usePincodeLocation";
+import { ADDR_REQUIRED, EMPTY_ADDR, MAX_ADDRESS_LENGTH, MAX_NAME_LENGTH, validateAddr } from "../utils/addressValidation";
 import PincodeStatus from "./PincodeStatus";
 
 const AddressForm = ({ onSuccess, onCancel }) => {
@@ -11,32 +12,36 @@ const AddressForm = ({ onSuccess, onCancel }) => {
   const [addrErrors, setAddrErrors] = useState({});
   const [addrTouched, setAddrTouched] = useState({});
 
-  const { status: pincodeStatus, message: pincodeMessage, data: pincodeData } = usePincodeCheck(addrForm.pincode);
-
-  // Derive city/state from API response instead of hardcoded values
+  const { status: pincodeStatus, message: pincodeMessage, data: pincodeData, checkedPincode } = usePincodeCheck(addrForm.pincode);
+  const pincodeLocation = usePincodeLocation(addrForm.pincode);
+  const locationMatchesPincode = pincodeLocation?.pincode === String(addrForm.pincode || '').trim();
+  const backendResultMatchesPincode = checkedPincode === String(addrForm.pincode || '').trim();
   const pincodeCityState = {
-    city: pincodeData?.city_name || '',
-    state: pincodeData?.state || '',
+    city: (pincodeStatus === 'serviceable' && backendResultMatchesPincode && (pincodeData?.city_name || pincodeData?.city)) ||
+      (locationMatchesPincode ? pincodeLocation.city : ''),
+    state: (pincodeStatus === 'serviceable' && backendResultMatchesPincode && (pincodeData?.state || pincodeData?.state_name)) ||
+      (locationMatchesPincode ? pincodeLocation.state : ''),
   };
 
-  // Auto-fill city and state from API response
+  // Prefer location details returned with a successful backend serviceability check.
   useEffect(() => {
-    if (pincodeCityState.city && pincodeCityState.state && !addrTouched.city && !addrTouched.state) {
+    if (
+      (pincodeCityState.city && (!addrTouched.city || !addrForm.city?.trim())) ||
+      (pincodeCityState.state && (!addrTouched.state || !addrForm.state?.trim()))
+    ) {
       setAddrForm((prev) => ({
         ...prev,
-        city: pincodeCityState.city,
-        state: pincodeCityState.state,
+        ...((pincodeCityState.city && (!addrTouched.city || !prev.city?.trim())) ? { city: pincodeCityState.city } : {}),
+        ...((pincodeCityState.state && (!addrTouched.state || !prev.state?.trim())) ? { state: pincodeCityState.state } : {}),
       }));
-    } else if (!addrForm.pincode || addrForm.pincode.length !== 6) {
-      if (!pincodeCityState.city) {
-        setAddrForm((prev) => ({
-          ...prev,
-          city: '',
-          state: '',
-        }));
-      }
     }
-  }, [pincodeCityState.city, pincodeCityState.state]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pincodeCityState.city, pincodeCityState.state, addrTouched.city, addrTouched.state, addrForm.city, addrForm.state]);
+
+  useEffect(() => {
+    if (!/^\d{6}$/.test(String(addrForm.pincode || '').trim())) {
+      setAddrForm((prev) => prev.city || prev.state ? { ...prev, city: '', state: '' } : prev);
+    }
+  }, [addrForm.pincode]);
 
   const handleAddrChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -45,14 +50,19 @@ const AddressForm = ({ onSuccess, onCancel }) => {
     else if (name === "mobile") clean = value.replace(/\D/g, "").slice(0, 10);
     else if (name === "city" || name === "state")
       clean = value.replace(/[^a-zA-Z\s]/g, "");
-    else if (name === "name") clean = value.replace(/[^a-zA-Z\s]/g, "");
+    else if (name === "name") clean = value.replace(/[^a-zA-Z\s]/g, "").slice(0, MAX_NAME_LENGTH);
+    else if (name === "email") clean = value.replace(/[^a-zA-Z0-9._%+\-@]/g, "").slice(0, 50);
     else if (name === "address") clean = value.slice(0, MAX_ADDRESS_LENGTH);
     const final = type === "checkbox" ? checked : clean;
     
     // No need for setPincodeCityState — it's derived from the API hook
 
     
-    setAddrForm((p) => ({ ...p, [name]: final }));
+    setAddrForm((p) => name === 'pincode' && clean.length !== 6
+      ? { ...p, pincode: final, city: '', state: '' }
+      : { ...p, [name]: final });
+    if (name === "city" || name === "state")
+      setAddrTouched((p) => ({ ...p, [name]: true }));
     if (addrTouched[name])
       setAddrErrors((p) => ({ ...p, [name]: validateAddr(name, final) }));
   };
@@ -78,6 +88,14 @@ const AddressForm = ({ onSuccess, onCancel }) => {
     ADDR_REQUIRED.forEach((f) => {
       newTouched[f] = true;
       newErrors[f] = validateAddr(f, addrForm[f] ?? "");
+    });
+    // Validate optional coordinate fields if filled
+    ["latitude", "longitude"].forEach((f) => {
+      if (String(addrForm[f] ?? "").trim()) {
+        newTouched[f] = true;
+        const err = validateAddr(f, addrForm[f]);
+        if (err) newErrors[f] = err;
+      }
     });
     setAddrTouched(newTouched);
     setAddrErrors(newErrors);
@@ -126,10 +144,16 @@ const AddressForm = ({ onSuccess, onCancel }) => {
             type="text"
             inputMode="text"
             autoComplete="name"
+            maxLength={MAX_NAME_LENGTH}
           />
-          {addrErrors.name && addrTouched.name && (
-            <p className="mt-1 text-xs text-red-500">{addrErrors.name}</p>
-          )}
+          <div className="mt-1 flex items-center justify-between">
+            <span className="text-xs text-red-500">
+              {addrErrors.name && addrTouched.name ? addrErrors.name : ""}
+            </span>
+            <span className={`text-xs ${addrForm.name.length >= MAX_NAME_LENGTH ? "text-red-500" : "text-gray-400"}`}>
+              {addrForm.name.length}/{MAX_NAME_LENGTH}
+            </span>
+          </div>
         </div>
         <div>
           <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-gray-500">
@@ -165,10 +189,16 @@ const AddressForm = ({ onSuccess, onCancel }) => {
             placeholder="rahul@email.com"
             inputMode="email"
             autoComplete="email"
+            maxLength={50}
           />
-          {addrErrors.email && addrTouched.email && (
-            <p className="mt-1 text-xs text-red-500">{addrErrors.email}</p>
-          )}
+          <div className="mt-1 flex items-center justify-between">
+            <span className="text-xs text-red-500">
+              {addrErrors.email && addrTouched.email ? addrErrors.email : ""}
+            </span>
+            <span className={`text-xs ${addrForm.email.length >= 50 ? "text-red-500" : "text-gray-400"}`}>
+              {addrForm.email.length}/50
+            </span>
+          </div>
         </div>
       </div>
 
@@ -277,9 +307,10 @@ const AddressForm = ({ onSuccess, onCancel }) => {
         </div>
       </div>
 
+      {/* Coordinates (Optional) */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label className="mb-2 block text-sm font-semibold text-gray-700">
+          <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-gray-500">
             Latitude <span className="text-gray-400 font-normal">(Optional)</span>
           </label>
           <input
@@ -293,13 +324,11 @@ const AddressForm = ({ onSuccess, onCancel }) => {
             placeholder="18.5204"
           />
           {addrErrors.latitude && addrTouched.latitude && (
-            <p className="mt-1 text-xs text-red-500">
-              {addrErrors.latitude}
-            </p>
+            <p className="mt-1 text-xs text-red-500">{addrErrors.latitude}</p>
           )}
         </div>
         <div>
-          <label className="mb-2 block text-sm font-semibold text-gray-700">
+          <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-gray-500">
             Longitude <span className="text-gray-400 font-normal">(Optional)</span>
           </label>
           <input
@@ -313,14 +342,11 @@ const AddressForm = ({ onSuccess, onCancel }) => {
             placeholder="73.8567"
           />
           {addrErrors.longitude && addrTouched.longitude && (
-            <p className="mt-1 text-xs text-red-500">
-              {addrErrors.longitude}
-            </p>
+            <p className="mt-1 text-xs text-red-500">{addrErrors.longitude}</p>
           )}
         </div>
       </div>
 
-      {/* Pincode status inside new address form */}
       <PincodeStatus status={pincodeStatus} message={pincodeMessage} />
 
       <label className="flex items-center gap-2 text-sm font-semibold text-gray-700">

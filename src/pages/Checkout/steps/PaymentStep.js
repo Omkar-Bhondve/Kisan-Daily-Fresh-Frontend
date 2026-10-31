@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FaMoneyBillWave, FaMobileAlt, FaCreditCard, FaUniversity, FaWallet, FaLock, FaSpinner, FaExclamationCircle } from 'react-icons/fa';
+import { FaMoneyBillWave, FaMobileAlt, FaCreditCard, FaUniversity, FaLock, FaSpinner, FaExclamationCircle } from 'react-icons/fa';
 import { formatCurrency } from '../../../utils/cartTotals';
 
 const PAYMENT_METHODS = [
@@ -26,12 +26,6 @@ const PAYMENT_METHODS = [
     label: 'Net Banking',
     description: 'All major banks supported',
     icon: FaUniversity,
-  },
-  {
-    id: 'WALLET',
-    label: 'Wallet',
-    description: 'Paytm, Amazon Pay & others',
-    icon: FaWallet,
   },
 ];
 

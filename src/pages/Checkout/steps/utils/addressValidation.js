@@ -1,4 +1,5 @@
-export const MAX_ADDRESS_LENGTH = 30;
+export const MAX_ADDRESS_LENGTH = 150;
+export const MAX_NAME_LENGTH = 30;
 
 export const rules = {
   addressLine1: (v) =>
@@ -50,12 +51,14 @@ export const validateAddr = (name, value) => {
         ? "Name is required"
         : value.trim().length < 2
           ? "Min 2 characters"
-          : "";
+          : value.trim().length > MAX_NAME_LENGTH
+            ? `Name must be ${MAX_NAME_LENGTH} characters or less`
+            : "";
     case "email":
       return !value?.trim()
         ? "Email is required"
-        : !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim())
-          ? "Enter valid email"
+        : !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(value.trim())
+          ? "Enter a valid email address"
           : "";
     case "mobile":
       return !value?.trim()
@@ -91,14 +94,22 @@ export const validateAddr = (name, value) => {
           : value.trim().length !== 6
             ? "Must be 6 digits"
             : "";
-    case "latitude":
-      return String(value ?? "").trim() && isNaN(parseFloat(value))
-          ? "Enter a valid number"
-          : "";
-    case "longitude":
-      return String(value ?? "").trim() && isNaN(parseFloat(value))
-          ? "Enter a valid number"
-          : "";
+    case "latitude": {
+      const latStr = String(value ?? "").trim();
+      if (!latStr) return "";
+      const lat = parseFloat(latStr);
+      if (isNaN(lat)) return "Enter a valid number";
+      if (lat < -90 || lat > 90) return "Latitude must be between -90 and 90";
+      return "";
+    }
+    case "longitude": {
+      const lngStr = String(value ?? "").trim();
+      if (!lngStr) return "";
+      const lng = parseFloat(lngStr);
+      if (isNaN(lng)) return "Enter a valid number";
+      if (lng < -180 || lng > 180) return "Longitude must be between -180 and 180";
+      return "";
+    }
     default:
       return "";
   }

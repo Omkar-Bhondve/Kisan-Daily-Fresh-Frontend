@@ -6,6 +6,9 @@ const CheckoutPriceDetails = ({
   taxAmount = 0,
   deliveryFee = 0,
   totalAmount = 0,
+  walletDiscount = 0,
+  couponDiscount = 0,
+  couponCode = '',
 }) => {
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -39,6 +42,23 @@ const CheckoutPriceDetails = ({
             {Number(deliveryFee) === 0 ? "FREE" : `₹${Number(deliveryFee).toFixed(2)}`}
           </span>
         </div>
+
+        {Number(couponDiscount) > 0 && (
+          <div className="flex justify-between font-semibold text-[#046a38]">
+            <span>Coupon savings{couponCode ? ` (${couponCode})` : ''}</span>
+            <span>− ₹{Number(couponDiscount).toFixed(2)}</span>
+          </div>
+        )}
+
+        {Number(walletDiscount) > 0 && (
+          <div className="flex justify-between text-[#046a38]">
+            <span className="flex items-center gap-1.5">
+              <span>👛</span>
+              Wallet Credit Applied
+            </span>
+            <span className="font-semibold">− ₹{Number(walletDiscount).toFixed(2)}</span>
+          </div>
+        )}
 
         <div className="pt-2 border-t border-gray-100 flex justify-between items-center text-sm sm:text-base font-bold text-gray-900">
           <span>Total Payable (Incl. of all taxes)</span>

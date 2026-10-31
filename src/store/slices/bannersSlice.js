@@ -16,11 +16,13 @@ export const buildBannerUrl = ({ category_id, subcategory_id, search_keyword } =
 
 const normalizeBanner = (b) => ({
   id:            b.banner_id ?? b.id,
+  title:         b.title ?? null,
   image:         buildAssetUrl(b.banner_image ?? b.image ?? ''),
   category_id:   b.category_id   ?? null,
   subcategory_id: b.subcategory_id ?? null,
   search_keyword: b.search_keyword ?? null,
   sort_order:    b.sort_order ?? 0,
+  platform:      b.platform ?? 'ALL',
   url:           buildBannerUrl(b),
 });
 
@@ -55,7 +57,12 @@ export const createBannersSlice = (set) => ({
         return;
       }
 
+      // Filter: show only WEBSITE and ALL platform banners on the web
       const banners = (json.data ?? [])
+        .filter((b) => {
+          const p = (b.platform ?? 'ALL').toUpperCase();
+          return p === 'WEBSITE' || p === 'ALL';
+        })
         .map(normalizeBanner)
         .sort((a, b) => a.sort_order - b.sort_order);
 

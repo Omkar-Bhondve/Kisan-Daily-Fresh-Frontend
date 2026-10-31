@@ -1,5 +1,6 @@
 import { buildApiUrl, buildAssetUrl } from '../../utils/api';
 import { getCookie } from '../../utils/cookies';
+import { apiFetch } from '../../utils/apiFetch';
 import toast from 'react-hot-toast';
 
 const CART_BASE = buildApiUrl('api/v1/customer/cart');
@@ -100,7 +101,7 @@ const normalizeItem = (item, fallback = null) => {
   const variant_id         = item.variant_id ?? p.variant_id ?? null;
 
   const rawVariantName = item.variant_name ?? p.variant_name ?? '';
-  const rawUnitName = item.unit_name ?? p.unit_name ?? '';
+  const rawUnitName = item.unit_name ?? item.unit ?? item.quantity_unit ?? p.unit_name ?? p.unit ?? p.quantity_unit ?? '';
   let variantLabel = [rawVariantName, rawUnitName]
     .map((s) => String(s).trim())
     .filter(Boolean)
@@ -156,6 +157,11 @@ const normalizeItem = (item, fallback = null) => {
     variant:    variantLabel,
     // Preserve availability details so checkout can identify every affected item.
     in_stock: item.in_stock ?? item.inStock ?? p.in_stock ?? p.inStock ?? fb.in_stock ?? fb.inStock,
+    // Location-aware stock fields from the cart API
+    available_stock: item.available_stock ?? p.available_stock ?? fb.available_stock ?? null,
+    stock_status: item.stock_status ?? p.stock_status ?? fb.stock_status ?? null,
+    stock_message: item.stock_message ?? p.stock_message ?? fb.stock_message ?? null,
+    is_out_of_stock: item.is_out_of_stock ?? (item.stock_status === 'OUT_OF_STOCK') ?? false,
     stock: item.stock ?? item.available_stock ?? p.stock ?? p.available_stock ?? fb.stock ?? fb.available_stock,
     delivery_available:
       item.delivery_available ?? item.is_delivery_available ??
@@ -173,15 +179,27 @@ const calcCounts = (cart) => ({
   ),
 });
 
+// Compute GST from local cart items (used when API can't return tax for guests)
+// Each item stores its gst field as a percentage (e.g. 5 = 5%).
+// Tax = price × qty × (gst% / 100), summed across all items.
+const calcGstFromItems = (cart) =>
+  cart.reduce((total, i) => {
+    const price = parseFloat(i.price || 0);
+    const qty   = parseInt(i.quantity || 1, 10);
+    const gstPct = parseFloat(i.gst || i.gst_percentage || 0);
+    return total + (price * qty * gstPct) / 100;
+  }, 0);
+
 // Optimistically recalculate cart_meta from local cart items
 const calcCartMeta = (cart, prevMeta = {}) => {
-  const subtotal = cart.reduce((s, i) => s + parseFloat(i.price || 0) * parseInt(i.quantity || 1, 10), 0);
+  const subtotal   = cart.reduce((s, i) => s + parseFloat(i.price || 0) * parseInt(i.quantity || 1, 10), 0);
+  const tax_amount = calcGstFromItems(cart);
   return {
     ...prevMeta,
     subtotal,
-    tax_amount: 0,
+    tax_amount,
     delivery_fee: 0,
-    total_amount: subtotal,
+    total_amount: subtotal + tax_amount,
     free_delivery_min_amount: 0,
     amount_needed_for_free_delivery: 0,
   };
@@ -200,16 +218,28 @@ export const createCartSlice = (set, get) => ({
     tax_amount: 0,
     delivery_fee: 0,
     delivery_options: [],
+    discount_amount: 0,
+    applied_coupon: null,
+    coupon_detached_reason: null,
     total_amount: 0,
     total_items: 0,
     total_quantity: 0,
     free_delivery_min_amount: 0,
     amount_needed_for_free_delivery: 0,
     applied_pincode: null,
+    round_off: 0,
+    rounded_total_amount: 0,
+    final_payable: 0,
+    applied_location: null,
+    serviceable: null,
+    matched_store_id: null,
   },
   cart_loading: false,
   cart_error: null,
   is_guest_cart: false,
+  available_coupons: [],
+  coupons_loading: false,
+  coupon_action_loading: false,
 
   // ── Helper to update store from API response data ──
   processCartResponse: (raw) => {
@@ -236,18 +266,33 @@ export const createCartSlice = (set, get) => ({
       tax_amount:                      parseFloat(raw?.tax_amount ?? 0),
       delivery_fee:                    parseFloat(raw?.delivery_fee ?? 0),
       delivery_options:                Array.isArray(raw?.delivery_options) ? raw.delivery_options : [],
+      discount_amount:                 parseFloat(raw?.discount_amount ?? raw?.applied_coupon?.discount_amount ?? 0),
+      applied_coupon:                  raw?.applied_coupon ?? null,
+      coupon_detached_reason:          raw?.coupon_detached_reason ?? null,
       total_amount:                    parseFloat(raw?.total_amount ?? raw?.subtotal ?? 0),
       total_items:                     parseInt(raw?.total_items ?? 0, 10),
       total_quantity:                  parseInt(raw?.total_quantity ?? 0, 10),
       free_delivery_min_amount:        parseFloat(raw?.free_delivery_min_amount ?? 0),
       amount_needed_for_free_delivery: parseFloat(raw?.amount_needed_for_free_delivery ?? 0),
       applied_pincode:                 raw?.applied_pincode ?? null,
+      // Rounded totals & round-off
+      round_off:                       parseFloat(raw?.round_off ?? 0),
+      rounded_total_amount:            parseFloat(raw?.rounded_total_amount ?? raw?.total_amount ?? 0),
+      final_payable:                   parseFloat(raw?.final_payable ?? raw?.rounded_total_amount ?? raw?.total_amount ?? 0),
+      // Location info
+      applied_location:                raw?.applied_location ?? null,
+      serviceable:                     raw?.serviceable ?? raw?.is_pincode_serviceable ?? null,
+      matched_store_id:                raw?.matched_store_id ?? null,
       // API-confirmed values — use these directly, no local recalculation needed
       selected_delivery_type:          raw?.selected_delivery_type ?? null,
       is_pincode_serviceable:          raw?.is_pincode_serviceable ?? null,
       has_out_of_stock_items:          raw?.has_out_of_stock_items ?? false,
       can_proceed_to_checkout:         raw?.can_proceed_to_checkout ?? true,
     };
+
+    if (cart_meta.coupon_detached_reason) {
+      toast.error(`Your coupon was removed: ${cart_meta.coupon_detached_reason}`, { id: 'coupon-detached' });
+    }
 
     set({
       cart: items,
@@ -263,31 +308,32 @@ export const createCartSlice = (set, get) => ({
   // ── Load guest cart from localStorage (unauthenticated) ──
   loadGuestCart: () => {
     if (isLoggedIn()) return;
-    const items = getGuestCart();
-    const subtotal = items.reduce(
-      (sum, i) => sum + parseFloat(i.price || 0) * parseInt(i.quantity || 1, 10),
-      0
-    );
+    const items       = getGuestCart();
+    const subtotal    = items.reduce((sum, i) => sum + parseFloat(i.price || 0) * parseInt(i.quantity || 1, 10), 0);
+    const tax_amount  = calcGstFromItems(items);   // real GST computed from item gst% fields
     const totalQuantity = items.reduce((sum, i) => sum + parseInt(i.quantity || 1, 10), 0);
     const cart_meta = {
       ...get().cart_meta,
       subtotal,
-      tax_amount: 0,
+      tax_amount,
       delivery_fee: 0,
       delivery_options: [],
-      total_amount: subtotal,
+      total_amount: subtotal + tax_amount,
       total_items: items.length,
       total_quantity: totalQuantity,
       free_delivery_min_amount: 0,
       amount_needed_for_free_delivery: 0,
       applied_pincode: null,
+      discount_amount: 0,
+      applied_coupon: null,
+      coupon_detached_reason: null,
     };
     set({
       cart: items,
       ...calcCounts(items),
       cart_meta,
-      cart_total: subtotal,
-      cart_gst_total: 0,
+      cart_total: subtotal + tax_amount,
+      cart_gst_total: tax_amount,
       is_guest_cart: true,
     });
   },
@@ -351,12 +397,13 @@ export const createCartSlice = (set, get) => ({
   },
 
   // ── GET /api/v1/customer/cart ──
-  fetchCart: async (pincode = null, deliveryType = null) => {
+  fetchCart: async (pincode = null, deliveryType = null, addressId = null) => {
     set({ cart_loading: true, cart_error: null });
     try {
       const params = new URLSearchParams();
       if (pincode) params.set('pincode', String(pincode).trim());
       if (deliveryType) params.set('delivery_type', String(deliveryType).toUpperCase());
+      if (addressId) params.set('address_id', String(addressId));
       const url = params.toString() ? `${CART_BASE}?${params.toString()}` : CART_BASE;
 
       // Call the API with auth header if logged in, without it for guest users
@@ -369,32 +416,37 @@ export const createCartSlice = (set, get) => ({
         // Authenticated: use API response as source of truth
         get().processCartResponse(json.data);
       } else {
-        // Guest: merge API meta (delivery_options, fees) with local localStorage items
-        const guestItems = getGuestCart();
-        const subtotal = guestItems.reduce(
-          (sum, i) => sum + parseFloat(i.price || 0) * parseInt(i.quantity || 1, 10),
-          0
-        );
+        // Guest: API returns empty items[] (server has no guest cart).
+        // Use localStorage items as source of truth; compute GST locally from gst% per item.
+        // Only use API delivery_options/delivery_fee if the server provides them.
+        const guestItems    = getGuestCart();
+        const subtotal      = guestItems.reduce((sum, i) => sum + parseFloat(i.price || 0) * parseInt(i.quantity || 1, 10), 0);
+        const tax_amount    = calcGstFromItems(guestItems);  // real GST from item gst% fields
         const totalQuantity = guestItems.reduce((sum, i) => sum + parseInt(i.quantity || 1, 10), 0);
-        const apiData = json.data || {};
+        const apiData       = json.data || {};
+        // API delivery_fee is meaningful only when the server knows the items — for guests it's 0.
+        const delivery_fee  = parseFloat(apiData.delivery_fee ?? 0);
         const cart_meta = {
           subtotal,
-          tax_amount:                      parseFloat(apiData.tax_amount ?? 0),
-          delivery_fee:                    parseFloat(apiData.delivery_fee ?? 0),
+          tax_amount,
+          delivery_fee,
           delivery_options:                Array.isArray(apiData.delivery_options) ? apiData.delivery_options : [],
-          total_amount:                    subtotal + parseFloat(apiData.tax_amount ?? 0) + parseFloat(apiData.delivery_fee ?? 0),
+          total_amount:                    subtotal + tax_amount + delivery_fee,
           total_items:                     guestItems.length,
           total_quantity:                  totalQuantity,
           free_delivery_min_amount:        parseFloat(apiData.free_delivery_min_amount ?? 0),
           amount_needed_for_free_delivery: parseFloat(apiData.amount_needed_for_free_delivery ?? 0),
           applied_pincode:                 apiData.applied_pincode ?? null,
+          discount_amount:                 0,
+          applied_coupon:                  null,
+          coupon_detached_reason:          null,
         };
         set({
           cart: guestItems,
           ...calcCounts(guestItems),
           cart_meta,
           cart_total: cart_meta.total_amount,
-          cart_gst_total: cart_meta.tax_amount,
+          cart_gst_total: tax_amount,
           cart_loading: false,
           is_guest_cart: true,
         });
@@ -406,6 +458,107 @@ export const createCartSlice = (set, get) => ({
       } else {
         set({ cart_error: err.message, cart_loading: false });
       }
+    }
+  },
+
+  fetchAvailableCoupons: async ({ placement = 'checkout', subtotal = 0, orderType = 'STANDARD' } = {}) => {
+    set({ coupons_loading: true });
+    try {
+      const params = new URLSearchParams({ placement, subtotal: String(subtotal), order_type: String(orderType) });
+      const json = await apiFetch(`api/v1/customer/coupons?${params.toString()}`);
+      set({ available_coupons: Array.isArray(json.data) ? json.data : [], coupons_loading: false });
+      return json.data || [];
+    } catch {
+      set({ coupons_loading: false });
+      return [];
+    }
+  },
+
+  applyCartCoupon: async (couponCode, deliveryType, addressId) => {
+    const code = String(couponCode || '').trim().toUpperCase();
+    if (!code) { toast.error('Enter a coupon code first.'); return false; }
+    if (!isLoggedIn()) { toast.error('Please sign in to apply a coupon.'); return false; }
+    set({ coupon_action_loading: true });
+    try {
+      const json = await apiFetch('api/v1/customer/cart/apply-coupon', {
+        method: 'POST',
+        body: {
+          coupon_code: code,
+          delivery_type: String(deliveryType || 'STANDARD').toUpperCase() === 'EXPRESS'
+            ? 'express_delivery'
+            : (String(deliveryType || 'STANDARD').toUpperCase() === 'SCHEDULED' ? 'normal_delivery' : 'STANDARD'),
+          ...(addressId ? { address_id: Number(addressId) } : {}),
+        },
+      });
+      if (json.data?.cart) get().processCartResponse(json.data.cart);
+      else if (json.data?.cart_summary) {
+        const current = get().cart_meta;
+        const summary = json.data.cart_summary;
+        const coupon = json.data.coupon ?? json.data;
+        const cart_meta = {
+          ...current,
+          subtotal: Number(summary.subtotal ?? current.subtotal),
+          discount_amount: Number(summary.discount_amount ?? json.data.discount_amount ?? 0),
+          tax_amount: Number(summary.tax_amount ?? current.tax_amount),
+          delivery_fee: Number(summary.delivery_fee ?? current.delivery_fee),
+          total_amount: Number(summary.total_amount ?? current.total_amount),
+          applied_coupon: { ...coupon, discount_amount: Number(json.data.discount_amount ?? summary.discount_amount ?? coupon.discount_amount ?? 0) },
+          coupon_detached_reason: null,
+        };
+        set({ cart_meta, cart_total: cart_meta.total_amount, cart_gst_total: cart_meta.tax_amount });
+      }
+      await get().fetchCart(null, deliveryType, addressId);
+      toast.success(json.message || `Coupon ${code} applied.`);
+      set({ coupon_action_loading: false });
+      return true;
+    } catch (err) {
+      set({ coupon_action_loading: false });
+      const couponMessages = {
+        INVALID_CODE: 'Invalid coupon code. Please check and retry.',
+        COUPON_INACTIVE: 'This promo code is currently inactive.',
+        EXPIRED: 'This coupon code has expired.',
+        NO_ELIGIBLE_ITEMS: 'None of the items in your cart are eligible for this coupon.',
+        FIRST_ORDER_ONLY: 'This offer is exclusive to your first order.',
+        NOT_ELIGIBLE: 'This coupon is not valid for your account.',
+        CUST_LIMIT_REACHED: 'You have already redeemed this coupon the maximum allowed times.',
+        GLOBAL_LIMIT_REACHED: 'This offer has reached its maximum redemptions.',
+      };
+      const message = err.code === 'MIN_ORDER_NOT_MET' && err.amount_needed != null
+        ? `Add ₹${Number(err.amount_needed).toFixed(2)} more to activate ${code}.`
+        : couponMessages[err.code] || err.message || 'Could not apply this coupon.';
+      toast.error(message);
+      return false;
+    }
+  },
+
+  removeCartCoupon: async (deliveryType, addressId) => {
+    set({ coupon_action_loading: true });
+    try {
+      const json = await apiFetch('api/v1/customer/cart/remove-coupon', { method: 'POST', body: {} });
+      if (json.data?.cart) get().processCartResponse(json.data.cart);
+      else if (json.data?.cart_summary) {
+        const current = get().cart_meta;
+        const summary = json.data.cart_summary;
+        const cart_meta = {
+          ...current,
+          subtotal: Number(summary.subtotal ?? current.subtotal),
+          discount_amount: Number(summary.discount_amount ?? 0),
+          tax_amount: Number(summary.tax_amount ?? current.tax_amount),
+          delivery_fee: Number(summary.delivery_fee ?? current.delivery_fee),
+          total_amount: Number(summary.total_amount ?? current.total_amount),
+          applied_coupon: null,
+          coupon_detached_reason: null,
+        };
+        set({ cart_meta, cart_total: cart_meta.total_amount, cart_gst_total: cart_meta.tax_amount });
+      }
+      await get().fetchCart(null, deliveryType, addressId);
+      toast.success(json.message || 'Coupon removed.');
+      set({ coupon_action_loading: false });
+      return true;
+    } catch (err) {
+      set({ coupon_action_loading: false });
+      toast.error(err.message || 'Could not remove the coupon.');
+      return false;
     }
   },
 
@@ -742,18 +895,33 @@ export const createCartSlice = (set, get) => ({
     }
   },
 
-  // ── POST /api/v1/customer/cart/check-stock ──
-  checkCartStock: async ({ pincode, cart_items }) => {
+  // ── POST /api/v1/customer/products/check-stock ──
+  // (also aliased at POST /api/v1/customer/cart/check-stock)
+  // Validates an array of products/variants against the matched store inventory.
+  // Location resolution follows the priority: address_id > latitude/longitude > pincode
+  checkCartStock: async ({ pincode, address_id, latitude, longitude, cart_items }) => {
+    // The API expects `items` (not `cart_items`) per the documented schema
     const payload = {
-      pincode: String(pincode || '').trim(),
-      cart_items: (cart_items || []).map((it) => ({
+      items: (cart_items || []).map((it) => ({
         product_id: Number(it.product_id ?? it.id),
         product_variant_id: it.product_variant_id ? Number(it.product_variant_id) : (it.variant_id ? Number(it.variant_id) : null),
         quantity: Number(it.quantity ?? it.qty ?? 1),
       })),
     };
 
-    const res = await fetch(`${CART_BASE}/check-stock`, {
+    // Attach location param following resolution priority
+    if (address_id) {
+      payload.address_id = Number(address_id);
+    } else if (latitude && longitude) {
+      payload.latitude = Number(latitude);
+      payload.longitude = Number(longitude);
+    } else if (pincode) {
+      payload.pincode = String(pincode).trim();
+    }
+
+    // Try the canonical endpoint first; fall back to the cart alias
+    const endpoint = `${CART_BASE}/check-stock`;
+    const res = await fetch(endpoint, {
       method: 'POST',
       headers: authHeaders(),
       body: JSON.stringify(payload),
@@ -767,4 +935,3 @@ export const createCartSlice = (set, get) => ({
     return json;
   },
 });
-

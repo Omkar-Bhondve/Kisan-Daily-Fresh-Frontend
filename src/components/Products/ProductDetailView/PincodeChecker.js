@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import usePincodeCheck from "../../../utils/usePincodeCheck";
 import useStore from "../../../store/useStore";
+import { getActivePincode } from "../../../utils/location";
 
 const PincodeChecker = ({
   initialPincode = "",
@@ -8,12 +9,17 @@ const PincodeChecker = ({
   onPincodeChange,
   className = "",
 }) => {
-  const [pincode, setPincode] = useState(initialPincode);
-  const { status, message, data, productAvailability } = usePincodeCheck(pincode, productId);
   const defaultPincode = useStore((s) => {
-    const def = s.user_addresses?.find((a) => a.is_default) ?? s.user_addresses?.[0];
-    return def?.pincode || "";
+    return getActivePincode(s) || "";
   });
+  const [pincode, setPincode] = useState(initialPincode || defaultPincode);
+  const { status, message, data, productAvailability } = usePincodeCheck(pincode, productId);
+
+  useEffect(() => {
+    if (initialPincode) {
+      setPincode(initialPincode);
+    }
+  }, [initialPincode]);
 
   const handleInputChange = (e) => {
     const cleanPin = e.target.value.replace(/\D/g, "").slice(0, 6);

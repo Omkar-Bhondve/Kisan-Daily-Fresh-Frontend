@@ -22,33 +22,34 @@ const OrderConfirmedHero = ({ order }) => {
   };
 
   return (
-    <div className="rounded-2xl border border-emerald-100 bg-white p-5 sm:p-7 shadow-sm">
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-        {/* Left: Graphic + Status */}
-        <div className="flex items-center gap-4 text-center sm:text-left">
-          <div className="relative flex h-16 w-16 sm:h-20 sm:w-20 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 border border-emerald-200">
-            <FaShoppingBag className="h-8 w-8 sm:h-10 sm:w-10 text-[#046a38]" />
-            <div className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-[#046a38] text-white ring-2 ring-white">
-              <FaCheckCircle className="h-3.5 w-3.5" />
+    <div className="rounded-2xl border border-emerald-100 bg-white p-4 sm:p-7 shadow-sm">
+      {/* ── Top row: icon+text left, order-ref right (stacks on mobile) ── */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        {/* Left: success icon + heading */}
+        <div className="flex items-center gap-3">
+          <div className="relative flex h-14 w-14 sm:h-20 sm:w-20 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 border border-emerald-200">
+            <FaShoppingBag className="h-7 w-7 sm:h-10 sm:w-10 text-[#046a38]" />
+            <div className="absolute -bottom-1 -right-1 flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-full bg-[#046a38] text-white ring-2 ring-white">
+              <FaCheckCircle className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
             </div>
           </div>
 
           <div>
-            <span className="inline-block rounded-full bg-emerald-100 px-3 py-0.5 text-xs font-bold text-[#046a38] mb-1">
+            <span className="inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] sm:text-xs font-bold text-[#046a38] mb-1">
               Order Placed Successfully
             </span>
-            <h1 className="text-xl sm:text-2xl font-black text-gray-900">
+            <h1 className="text-base sm:text-2xl font-black text-gray-900 leading-snug">
               Thank You for Your Order!
             </h1>
-            <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
+            <p className="text-[11px] sm:text-sm text-gray-500 mt-0.5 hidden sm:block">
               We have received your order and are preparing it with care.
             </p>
           </div>
         </div>
 
-        {/* Right: Order ID & Date */}
-        <div className="flex flex-col items-center sm:items-end gap-1 bg-gray-50 rounded-xl p-3 sm:p-4 border border-gray-100 w-full sm:w-auto">
-          <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
+        {/* Right: Order Reference box */}
+        <div className="flex items-center justify-between sm:flex-col sm:items-end gap-1 bg-gray-50 rounded-xl p-3 sm:p-4 border border-gray-100 sm:w-auto">
+          <span className="text-[10px] sm:text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
             Order Reference
           </span>
           <div className="flex items-center gap-2">
@@ -72,25 +73,21 @@ const OrderConfirmedHero = ({ order }) => {
       </div>
 
       {/* Order Status Banner */}
-      <div className="mt-4 pt-3 border-t border-gray-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-gray-600 bg-emerald-50/50 rounded-lg p-2.5">
+      <div className="mt-3 pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600 bg-emerald-50/50 rounded-lg px-2.5 py-2">
         <div className="flex items-center gap-2">
-          <span className="flex h-2 w-2 rounded-full bg-[#046a38] animate-pulse" />
-          <span className="font-semibold text-gray-800">
-            Order Status:
-          </span>
+          <span className="flex h-2 w-2 rounded-full bg-[#046a38] animate-pulse shrink-0" />
+          <span className="font-semibold text-gray-800">Status:</span>
           <span className="font-bold text-[#046a38] uppercase">
             {getOrderStatusLabel(order?.order_status || order?.status || "CONFIRMED")}
           </span>
         </div>
         <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
-          <span className="text-gray-500">Delivery:</span>
-          <span className="font-bold text-gray-900">
-            {String(order?.delivery_type || "").toUpperCase() === "SCHEDULED"
-              ? "Scheduled Delivery"
-              : String(order?.delivery_type || "").toUpperCase() === "EXPRESS"
-              ? "Express Delivery"
-              : "Standard Delivery"}
-          </span>
+          {order?.delivery_type && (
+            <>
+              <span className="text-gray-500">Delivery:</span>
+              <span className="font-bold text-gray-900">{order.delivery_type}</span>
+            </>
+          )}
           {(order?.delivery_slot_name || order?.slot_name) && (
             <span className="font-semibold text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200">
               {order.delivery_slot_name || order.slot_name}

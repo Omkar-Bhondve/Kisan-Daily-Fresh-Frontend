@@ -74,6 +74,7 @@ const CategoryDropdown = ({ categories = [], onCategoryClick }) => {
       onMouseLeave={handleMouseLeave}
     >
       <button
+        onClick={() => setIsOpen((prev) => !prev)}
         className="flex w-full items-center justify-between gap-2 rounded-xl bg-gradient-to-r from-primary-50 to-green-50 px-4 py-3 text-gray-800 transition-all hover:from-primary-100 hover:to-green-100 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 font-medium shadow-sm hover:shadow transition-shadow"
         aria-expanded={isOpen}
         aria-haspopup="true"

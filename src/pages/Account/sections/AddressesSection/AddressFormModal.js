@@ -9,17 +9,25 @@ import {
   validateField,
 } from './addressValidation';
 import usePincodeCheck from '../../../../utils/usePincodeCheck';
+import usePincodeLocation from '../../../../utils/usePincodeLocation';
+import useBodyScrollLock from '../../../../utils/useBodyScrollLock';
 
 const AddressFormModal = ({ initial = EMPTY_FORM, loading, onSubmit, onCancel, title }) => {
+  useBodyScrollLock(true);
+
   const [form, setForm] = useState(initial);
   const [errors, setErrors] = useState({});
   const [touched, setTouched] = useState({});
-  // Dynamic pincode serviceability check via real API
-  const { status: pincodeStatus, message: pincodeApiMessage, data: pincodeData } = usePincodeCheck(form.pincode?.trim());
 
-  // Derive city/state from API response
-  const pincodeCity = pincodeData?.city_name || '';
-  const pincodeState = pincodeData?.state || '';
+  // Use backend city/state when serviceable, with the postal API as fallback.
+  const { status: pincodeStatus, message: pincodeApiMessage, data: pincodeData, checkedPincode } = usePincodeCheck(form.pincode?.trim());
+  const pincodeLocation = usePincodeLocation(form.pincode?.trim());
+  const locationMatchesPincode = pincodeLocation?.pincode === String(form.pincode || '').trim();
+  const backendResultMatchesPincode = checkedPincode === String(form.pincode || '').trim();
+  const backendCity = pincodeStatus === 'serviceable' && backendResultMatchesPincode ? (pincodeData?.city_name || pincodeData?.city || '') : '';
+  const backendState = pincodeStatus === 'serviceable' && backendResultMatchesPincode ? (pincodeData?.state || pincodeData?.state_name || '') : '';
+  const pincodeCity = backendCity || (locationMatchesPincode ? pincodeLocation.city : '');
+  const pincodeState = backendState || (locationMatchesPincode ? pincodeLocation.state : '');
 
   useEffect(() => {
     setForm(initial);
@@ -28,12 +36,23 @@ const AddressFormModal = ({ initial = EMPTY_FORM, loading, onSubmit, onCancel, t
   }, [initial]);
 
   useEffect(() => {
-    if (pincodeCity && !touched.city && !touched.state) {
-      setForm((p) => ({ ...p, city: pincodeCity, state: pincodeState }));
-    } else if (!form.pincode || form.pincode.length !== 6) {
-      if (!pincodeCity) setForm((p) => ({ ...p, city: '', state: '' }));
+    if (!/^\d{6}$/.test(String(form.pincode || '').trim())) {
+      setForm((prev) => prev.city || prev.state ? { ...prev, city: '', state: '' } : prev);
     }
-  }, [pincodeCity, pincodeState, touched.city, touched.state, form.pincode]);
+  }, [form.pincode]);
+
+  useEffect(() => {
+    if (
+      (pincodeCity && (!touched.city || !form.city?.trim())) ||
+      (pincodeState && (!touched.state || !form.state?.trim()))
+    ) {
+      setForm((p) => ({
+        ...p,
+        ...((pincodeCity && (!touched.city || !p.city?.trim())) ? { city: pincodeCity } : {}),
+        ...((pincodeState && (!touched.state || !p.state?.trim())) ? { state: pincodeState } : {}),
+      }));
+    }
+  }, [pincodeCity, pincodeState, touched.city, touched.state, form.city, form.state]);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -43,7 +62,11 @@ const AddressFormModal = ({ initial = EMPTY_FORM, loading, onSubmit, onCancel, t
     else if (name === 'city' || name === 'state') clean = value.replace(/[^a-zA-Z\s]/g, '');
     else if (name === 'address') clean = value.slice(0, MAX_ADDRESS_LENGTH);
     const final = type === 'checkbox' ? checked : clean;
-    setForm((p) => ({ ...p, [name]: final }));
+    setForm((p) => name === 'pincode' && clean.length !== 6
+      ? { ...p, pincode: final, city: '', state: '' }
+      : { ...p, [name]: final });
+    if (name === 'city' || name === 'state')
+      setTouched((p) => ({ ...p, [name]: true }));
     if (touched[name]) setErrors((p) => ({ ...p, [name]: validateField(name, final) }));
   };
 
@@ -65,9 +88,9 @@ const AddressFormModal = ({ initial = EMPTY_FORM, loading, onSubmit, onCancel, t
           latitude: position.coords.latitude.toFixed(6),
           longitude: position.coords.longitude.toFixed(6),
         }));
-        toast.success('Location detected!');
+        toast.success('GPS coordinates detected!');
       },
-      () => toast.error('Unable to get location. Please allow location access.'),
+      () => toast.error('Unable to get location. Please allow location access in your browser.'),
     );
   };
 
@@ -83,18 +106,21 @@ const AddressFormModal = ({ initial = EMPTY_FORM, loading, onSubmit, onCancel, t
     }
     const newErrors = {};
     const newTouched = {};
-    REQUIRED.forEach((f) => { newTouched[f] = true; newErrors[f] = validateField(f, form[f] ?? ''); });
+    REQUIRED.forEach((f) => {
+      newTouched[f] = true;
+      newErrors[f] = validateField(f, form[f] ?? '');
+    });
     setTouched(newTouched);
     setErrors(newErrors);
-    if (Object.values(newErrors).some((e) => e)) return;
+    if (Object.values(newErrors).some((err) => err)) return;
     onSubmit(form);
   };
 
   const ic = (name) =>
-    `w-full rounded-xl border px-3 py-2.5 text-sm outline-none transition focus:ring-2 ${
+    `w-full rounded-xl border px-3 py-2.5 text-xs sm:text-sm outline-none transition focus:ring-2 ${
       errors[name] && touched[name]
         ? 'border-red-300 bg-red-50/30 focus:border-red-400 focus:ring-red-100'
-        : 'border-gray-200 bg-white focus:border-primary-400 focus:ring-primary-100'
+        : 'border-gray-200 bg-white focus:border-[#046a38] focus:ring-emerald-100'
     }`;
 
   const autoFilled = (name) =>
@@ -102,182 +128,280 @@ const AddressFormModal = ({ initial = EMPTY_FORM, loading, onSubmit, onCancel, t
     !touched[name];
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-start sm:pt-[72px] sm:px-4 sm:pb-4">
+    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 font-sans">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-lg flex flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
-        style={{ maxHeight: 'calc(100dvh - 80px)', height: 'auto' }}
+        className="w-full max-w-lg flex flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl max-h-[92dvh] overflow-hidden"
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-100 bg-white px-6 py-4">
-          <h2 className="text-base font-bold text-gray-900">{title}</h2>
+        {/* Mobile drag handle indicator */}
+        <div className="w-full pt-2.5 pb-1 flex justify-center sm:hidden bg-white">
+          <div className="h-1.5 w-12 rounded-full bg-gray-300" />
+        </div>
+
+        {/* Modal Header */}
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-100 bg-white px-5 sm:px-6 py-3.5 sm:py-4">
+          <h2 className="text-base sm:text-lg font-black text-gray-900">{title}</h2>
           <button
             type="button"
             onClick={onCancel}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-gray-500 transition hover:bg-gray-200"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-gray-500 hover:bg-gray-200 active:scale-95 transition"
           >
             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto space-y-4 p-6">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {/* Modal Scrollable Body */}
+        <div className="flex-1 overflow-y-auto space-y-3.5 sm:space-y-4 p-5 sm:p-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-gray-500">Full Name *</label>
-              <input name="name" value={form.name} onChange={handleChange} onBlur={handleBlur}
-                className={ic('name')} placeholder="Rahul Sharma" />
-              {errors.name && touched.name && <p className="mt-1 text-xs text-red-500">{errors.name}</p>}
+              <label className="mb-1 block text-xs font-bold text-gray-600">Full Name *</label>
+              <input
+                name="name"
+                value={form.name}
+                onChange={handleChange}
+                onBlur={handleBlur}
+                className={ic('name')}
+                placeholder="e.g. Rahul Sharma"
+              />
+              {errors.name && touched.name && <p className="mt-1 text-[11px] text-red-500">{errors.name}</p>}
             </div>
+
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-gray-500">Mobile Number *</label>
-              <input name="mobile" value={form.mobile} onChange={handleChange} onBlur={handleBlur}
-                className={ic('mobile')} placeholder="9876543210" type="tel" inputMode="numeric"
-                autoComplete="tel-national" maxLength={10} />
-              {errors.mobile && touched.mobile && <p className="mt-1 text-xs text-red-500">{errors.mobile}</p>}
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-gray-500">Email *</label>
-              <input name="email" type="email" value={form.email} onChange={handleChange} onBlur={handleBlur}
-                className={ic('email')} placeholder="rahul@email.com" />
-              {errors.email && touched.email && <p className="mt-1 text-xs text-red-500">{errors.email}</p>}
+              <label className="mb-1 block text-xs font-bold text-gray-600">Mobile Number *</label>
+              <input
+                name="mobile"
+                value={form.mobile}
+                onChange={handleChange}
+                onBlur={handleBlur}
+                className={ic('mobile')}
+                placeholder="10-digit mobile number"
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel-national"
+                maxLength={10}
+              />
+              {errors.mobile && touched.mobile && <p className="mt-1 text-[11px] text-red-500">{errors.mobile}</p>}
             </div>
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-gray-500">Address Type</label>
+            <label className="mb-1 block text-xs font-bold text-gray-600">Email Address (optional)</label>
+            <input
+              name="email"
+              type="email"
+              value={form.email}
+              onChange={handleChange}
+              onBlur={handleBlur}
+              className={ic('email')}
+              placeholder="rahul@example.com"
+            />
+            {errors.email && touched.email && <p className="mt-1 text-[11px] text-red-500">{errors.email}</p>}
+          </div>
+
+          {/* Address Type Selector */}
+          <div>
+            <label className="mb-1.5 block text-xs font-bold text-gray-600">Address Type</label>
             <div className="flex gap-2">
-              {ADDRESS_TYPES.map((t) => (
-                <button key={t} type="button"
-                  onClick={() => setForm((p) => ({ ...p, address_type: t }))}
-                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-bold transition ${
-                    form.address_type === t
-                      ? 'border-primary-500 bg-primary-50 text-primary-700'
-                      : 'border-gray-200 text-gray-500 hover:border-primary-300 hover:bg-primary-50/50'
-                  }`}
-                >
-                  <TypeIcon type={t} /> {t}
-                </button>
-              ))}
+              {ADDRESS_TYPES.map((t) => {
+                const isSelected = form.address_type === t;
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setForm((p) => ({ ...p, address_type: t }))}
+                    className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-bold transition active:scale-95 ${
+                      isSelected
+                        ? 'border-[#046a38] bg-emerald-50 text-[#046a38] shadow-xs'
+                        : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                    }`}
+                  >
+                    <TypeIcon type={t} />
+                    <span>{t}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
+          {/* Street Address */}
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-gray-500">Street Address *</label>
-            <textarea name="address" value={form.address} onChange={handleChange} onBlur={handleBlur}
-              rows={2} maxLength={MAX_ADDRESS_LENGTH} className={ic('address')} placeholder="House no., Building, Street, Area" />
-            <p className="mt-1 text-right text-xs text-gray-400">{form.address.length}/{MAX_ADDRESS_LENGTH}</p>
-            {errors.address && touched.address && <p className="mt-1 text-xs text-red-500">{errors.address}</p>}
+            <label className="mb-1 block text-xs font-bold text-gray-600">House No., Building, Street Address *</label>
+            <textarea
+              name="address"
+              value={form.address}
+              onChange={handleChange}
+              onBlur={handleBlur}
+              rows={2}
+              maxLength={MAX_ADDRESS_LENGTH}
+              className={ic('address')}
+              placeholder="Flat no., Apartment, Street, Landmark"
+            />
+            <div className="flex justify-between items-center mt-1">
+              {errors.address && touched.address ? (
+                <p className="text-[11px] text-red-500">{errors.address}</p>
+              ) : <span />}
+              <p className="text-[10px] text-gray-400">{form.address.length}/{MAX_ADDRESS_LENGTH}</p>
+            </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          {/* Pincode, City, State */}
+          <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-gray-500">Pincode *</label>
-              <input name="pincode" value={form.pincode} onChange={handleChange} onBlur={handleBlur}
+              <label className="mb-1 block text-xs font-bold text-gray-600">Pincode *</label>
+              <input
+                name="pincode"
+                value={form.pincode}
+                onChange={handleChange}
+                onBlur={handleBlur}
+                maxLength={6}
+                inputMode="numeric"
+                placeholder="6 digits"
                 className={`${ic('pincode')} ${
-                  pincodeStatus === 'serviceable' ? '!border-emerald-400 !bg-emerald-50/30' :
+                  pincodeStatus === 'serviceable' ? '!border-emerald-500 !bg-emerald-50/30' :
                   pincodeStatus === 'not_serviceable' ? '!border-red-300 !bg-red-50/30' : ''
                 }`}
-                placeholder="411001" inputMode="numeric" />
-              {errors.pincode && touched.pincode && <p className="mt-1 text-xs text-red-500">{errors.pincode}</p>}
+              />
+              {errors.pincode && touched.pincode && (
+                <p className="mt-1 text-[10px] text-red-500">{errors.pincode}</p>
+              )}
             </div>
+
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-gray-500">
-                City * {autoFilled('city') && <span className="font-normal text-emerald-600">(auto)</span>}
-              </label>
-              <input name="city" value={form.city} onChange={handleChange} onBlur={handleBlur}
-                className={`${ic('city')} ${autoFilled('city') ? '!border-emerald-300 !bg-emerald-50/40' : ''}`}
-                placeholder="Pune" />
-              {errors.city && touched.city && <p className="mt-1 text-xs text-red-500">{errors.city}</p>}
+              <label className="mb-1 block text-xs font-bold text-gray-600">City *</label>
+              <input
+                name="city"
+                value={form.city}
+                onChange={handleChange}
+                onBlur={handleBlur}
+                className={`${ic('city')} ${autoFilled('city') ? 'bg-emerald-50/20' : ''}`}
+                placeholder="Pune"
+              />
+              {errors.city && touched.city && (
+                <p className="mt-1 text-[10px] text-red-500">{errors.city}</p>
+              )}
             </div>
+
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-gray-500">
-                State * {autoFilled('state') && <span className="font-normal text-emerald-600">(auto)</span>}
-              </label>
-              <input name="state" value={form.state} onChange={handleChange} onBlur={handleBlur}
-                className={`${ic('state')} ${autoFilled('state') ? '!border-emerald-300 !bg-emerald-50/40' : ''}`}
-                placeholder="Maharashtra" />
-              {errors.state && touched.state && <p className="mt-1 text-xs text-red-500">{errors.state}</p>}
+              <label className="mb-1 block text-xs font-bold text-gray-600">State *</label>
+              <input
+                name="state"
+                value={form.state}
+                onChange={handleChange}
+                onBlur={handleBlur}
+                className={`${ic('state')} ${autoFilled('state') ? 'bg-emerald-50/20' : ''}`}
+                placeholder="Maharashtra"
+              />
+              {errors.state && touched.state && (
+                <p className="mt-1 text-[10px] text-red-500">{errors.state}</p>
+              )}
             </div>
           </div>
 
+          {/* Serviceability Banner */}
           {form.pincode?.length === 6 && pincodeStatus !== 'idle' && (
-            <div className={`flex items-center gap-2.5 rounded-xl px-4 py-3 text-sm font-semibold ${
+            <div className={`flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold ${
               pincodeStatus === 'checking'
-                ? 'bg-gray-50 text-gray-500'
+                ? 'bg-gray-50 text-gray-600 border border-gray-200'
                 : pincodeStatus === 'serviceable'
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'bg-amber-50 text-amber-700'
+                  ? 'bg-emerald-50 text-[#046a38] border border-emerald-200'
+                  : 'bg-amber-50 text-amber-800 border border-amber-200'
             }`}>
               {pincodeStatus === 'checking' ? (
                 <>
-                  <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                  <svg className="h-3.5 w-3.5 animate-spin text-[#046a38]" fill="none" viewBox="0 0 24 24">
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                   </svg>
-                  Checking serviceability…
+                  <span>Checking delivery serviceability…</span>
                 </>
               ) : (
                 <>
-                  <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white ${
-                    pincodeStatus === 'serviceable' ? 'bg-emerald-500' : 'bg-amber-400'
+                  <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-white text-[10px] font-bold ${
+                    pincodeStatus === 'serviceable' ? 'bg-[#046a38]' : 'bg-amber-500'
                   }`}>
-                    <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      {pincodeStatus === 'serviceable'
-                        ? <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                        : <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M12 9v4m0 4h.01" />}
-                    </svg>
+                    {pincodeStatus === 'serviceable' ? '✓' : '!'}
                   </span>
-                  {pincodeStatus === 'serviceable'
-                    ? `Delivery available — ${pincodeData?.area_name ? `${pincodeData.area_name}, ` : ''}${pincodeData?.city_name || 'Your area'}${pincodeData?.state ? `, ${pincodeData.state}` : ''} 🎉`
-                    : pincodeApiMessage || 'Delivery not available for this pincode. Coming soon!'}
+                  <span>
+                    {pincodeStatus === 'serviceable'
+                      ? `Delivery Available — ${pincodeData?.area_name ? `${pincodeData.area_name}, ` : ''}${pincodeData?.city_name || 'Your area'} 🎉`
+                      : pincodeApiMessage || 'Delivery not yet available in this pincode. We are expanding soon!'}
+                  </span>
                 </>
               )}
             </div>
           )}
 
+          {/* GPS Coordinates Section */}
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <label className="text-xs font-semibold text-gray-500">GPS Coordinates <span className="font-normal text-gray-400">(optional)</span></label>
+              <label className="text-xs font-bold text-gray-500">
+                GPS Location <span className="font-normal text-gray-400">(optional)</span>
+              </label>
               <button
                 type="button"
                 onClick={handleUseLocation}
-                className="flex items-center gap-1 rounded-lg bg-primary-50 px-2.5 py-1 text-[11px] font-bold text-primary-600 transition hover:bg-primary-100"
+                className="flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-[#046a38] hover:bg-emerald-100 transition active:scale-95"
               >
                 <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                 </svg>
-                Use My Location
+                <span>Detect My Location</span>
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <input name="latitude" type="number" step="any" value={form.latitude} onChange={handleChange} onBlur={handleBlur}
-                  className={ic('latitude')} placeholder="Latitude (18.5204)" />
-                {errors.latitude && touched.latitude && <p className="mt-1 text-xs text-red-500">{errors.latitude}</p>}
+                <input
+                  name="latitude"
+                  type="number"
+                  step="any"
+                  value={form.latitude}
+                  onChange={handleChange}
+                  onBlur={handleBlur}
+                  className={ic('latitude')}
+                  placeholder="Latitude (18.52)"
+                />
               </div>
               <div>
-                <input name="longitude" type="number" step="any" value={form.longitude} onChange={handleChange} onBlur={handleBlur}
-                  className={ic('longitude')} placeholder="Longitude (73.8567)" />
-                {errors.longitude && touched.longitude && <p className="mt-1 text-xs text-red-500">{errors.longitude}</p>}
+                <input
+                  name="longitude"
+                  type="number"
+                  step="any"
+                  value={form.longitude}
+                  onChange={handleChange}
+                  onBlur={handleBlur}
+                  className={ic('longitude')}
+                  placeholder="Longitude (73.85)"
+                />
               </div>
             </div>
           </div>
 
-          <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-gray-100 bg-gray-50 px-4 py-3 transition hover:bg-primary-50/40">
-            <input name="is_default" type="checkbox" checked={form.is_default} onChange={handleChange}
-              className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
+          {/* Set as default address toggle */}
+          <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-gray-100 bg-gray-50/80 p-3.5 transition hover:bg-emerald-50/30">
+            <input
+              name="is_default"
+              type="checkbox"
+              checked={form.is_default}
+              onChange={handleChange}
+              className="h-4 w-4 rounded border-gray-300 text-[#046a38] focus:ring-[#046a38]"
+            />
             <div>
-              <p className="text-sm font-semibold text-gray-800">Set as default address</p>
-              <p className="text-xs text-gray-400">Used automatically at checkout</p>
+              <p className="text-xs sm:text-sm font-bold text-gray-900">Set as default delivery address</p>
+              <p className="text-[11px] text-gray-500">Auto-selected during quick checkout</p>
             </div>
           </label>
         </div>
 
-        <div className="sticky bottom-0 flex gap-3 border-t border-gray-100 bg-white px-6 py-4">
-          <button type="button" onClick={onCancel}
-            className="flex-1 rounded-xl border border-gray-200 py-3 text-sm font-semibold text-gray-600 transition hover:bg-gray-50">
+        {/* Modal Sticky Bottom Actions */}
+        <div className="sticky bottom-0 flex gap-2.5 border-t border-gray-100 bg-white p-4 sm:p-5">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="flex-1 rounded-xl border border-gray-200 py-3 text-xs sm:text-sm font-bold text-gray-700 hover:bg-gray-50 active:scale-95 transition"
+          >
             Cancel
           </button>
           <button
@@ -288,7 +412,7 @@ const AddressFormModal = ({ initial = EMPTY_FORM, loading, onSubmit, onCancel, t
               pincodeStatus === 'checking' ||
               pincodeStatus === 'error'
             }
-            className="flex-1 rounded-xl bg-primary-600 py-3 text-sm font-bold text-white shadow-md shadow-primary-600/20 transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex-[2] rounded-xl bg-[#046a38] py-3 text-xs sm:text-sm font-bold text-white shadow-md shadow-[#046a38]/20 hover:bg-[#03522b] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 transition"
           >
             {loading
               ? 'Saving…'

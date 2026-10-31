@@ -3,25 +3,30 @@ import { apiFetch } from './apiFetch';
 
 /**
  * usePincodeCheck
- * Calls the real serviceability API — GET /api/v1/customer/check-serviceability?pincode=XXXXXX&product_id=XX
+ * Calls the real serviceability API —
+ *   GET /api/v1/customer/check-serviceability?pincode=XXXXXX&product_id=XX[&product_variant_id=YY]
  *
  * Returns:
  *   status              — 'idle' | 'checking' | 'serviceable' | 'not_serviceable' | 'error'
  *   message             — Human-readable result message
- *   data                — Full API response data (area_name, city_name, state, delivery_charge, etc.) or null
+ *   data                — Full API response data or null
  *   productAvailability — product_availability object from API or null
+ *   stockLevel          — 'OUT_OF_STOCK'|'LOW_STOCK'|'LIMITED_STOCK'|'IN_STOCK'|null
+ *   availableStock      — Net available_stock number from the API, or null
  *   checkNow            — Imperative function to force a check for a given pincode
  */
-const usePincodeCheck = (pincode, productId = null) => {
+const usePincodeCheck = (pincode, productId = null, variantId = null) => {
   const [status, setStatus] = useState('idle');
   const [message, setMessage] = useState('');
   const [data, setData] = useState(null);
   const [productAvailability, setProductAvailability] = useState(null);
+  const [checkedPincode, setCheckedPincode] = useState('');
   const timerRef = useRef(null);
   const abortRef = useRef(null);
 
   const check = useCallback(async (pin) => {
     if (!pin || pin.length !== 6 || /\D/.test(pin)) {
+      setCheckedPincode('');
       setStatus('idle');
       setMessage('');
       setData(null);
@@ -33,15 +38,18 @@ const usePincodeCheck = (pincode, productId = null) => {
     const controller = new AbortController();
     abortRef.current = controller;
 
+    setCheckedPincode(pin);
     setStatus('checking');
     setMessage('');
     setData(null);
     setProductAvailability(null);
 
     try {
-      const qs = productId
-        ? `api/v1/customer/check-serviceability?pincode=${pin}&product_id=${productId}`
-        : `api/v1/customer/check-serviceability?pincode=${pin}`;
+      // Build query string — include product_id and optionally product_variant_id
+      const params = new URLSearchParams({ pincode: pin });
+      if (productId) params.set('product_id', String(productId));
+      if (variantId)  params.set('product_variant_id', String(variantId));
+      const qs = `api/v1/customer/check-serviceability?${params.toString()}`;
 
       const json = await apiFetch(qs, { method: 'GET', auth: false });
 
@@ -63,22 +71,35 @@ const usePincodeCheck = (pincode, productId = null) => {
       }
     } catch (err) {
       if (controller.signal.aborted) return;
-      setStatus('error');
-      setMessage(err.message || 'Unable to check serviceability. Please try again.');
-      setData(null);
+      const response = err.details;
+      const responseData = response?.data ?? null;
+      const unavailable = responseData &&
+        responseData.serviceable === false &&
+        responseData.delivery_available === false;
+      setStatus(unavailable ? 'not_serviceable' : 'error');
+      setMessage(response?.message || err.message || 'Unable to check serviceability. Please try again.');
+      setData(responseData);
       setProductAvailability(null);
     }
-  }, [productId]);
+  }, [productId, variantId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     clearTimeout(timerRef.current);
     if (!pincode || pincode.length !== 6) {
+      setCheckedPincode('');
       setStatus('idle');
       setMessage('');
       setData(null);
       setProductAvailability(null);
       return;
     }
+    // Drop the previous pincode's result immediately so it cannot be shown or
+    // used while the next serviceability request is waiting for its debounce.
+    setCheckedPincode(pincode);
+    setStatus('checking');
+    setMessage('');
+    setData(null);
+    setProductAvailability(null);
     // Debounce 400ms so we don't fire on every keystroke
     timerRef.current = setTimeout(() => check(pincode), 400);
     return () => {
@@ -87,7 +108,11 @@ const usePincodeCheck = (pincode, productId = null) => {
     };
   }, [pincode, check]);
 
-  return { status, message, data, productAvailability, checkNow: check };
+  // Derived convenience fields from productAvailability
+  const stockLevel     = productAvailability?.stock_status ?? productAvailability?.stock_level ?? null;
+  const availableStock = productAvailability?.available_qty ?? productAvailability?.available_stock ?? null;
+
+  return { status, message, data, productAvailability, stockLevel, availableStock, checkedPincode, checkNow: check };
 };
 
 export default usePincodeCheck;

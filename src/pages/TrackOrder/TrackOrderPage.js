@@ -39,6 +39,23 @@ const TrackOrderPage = () => {
 
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [cancelling, setCancelling] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const selectedOrderId = selectedOrder?.order_id ?? selectedOrder?.id;
+
+  const handleManualRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await Promise.all([
+        fetchOrders(),
+        selectedOrderId ? fetchOrderTracking(selectedOrderId) : Promise.resolve(),
+      ]);
+    } catch (err) {
+      console.error('Failed to refresh tracking:', err);
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   // ── Fetch orders on mount ──
   useEffect(() => {
@@ -65,11 +82,39 @@ const TrackOrderPage = () => {
 
   // ── Fetch tracking whenever selected order changes ──
   useEffect(() => {
-    const orderId = selectedOrder?.order_id ?? selectedOrder?.id;
-    if (orderId) {
-      fetchOrderTracking(orderId);
+    if (selectedOrderId) {
+      fetchOrderTracking(selectedOrderId);
     }
-  }, [selectedOrder]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selectedOrderId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Auto-sync timer (every 10s) while component is mounted / rendering ──
+  useEffect(() => {
+    if (!selectedOrderId) return;
+
+    const syncTracking = () => {
+      fetchOrderTracking(selectedOrderId, { silent: true });
+      fetchOrders({ silent: true });
+    };
+
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        syncTracking();
+      }
+    }, 10000);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncTracking();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [selectedOrderId, fetchOrderTracking, fetchOrders]);
 
   const handleSelectOrder = useCallback((order) => {
     setSelectedOrder(order);
@@ -142,11 +187,11 @@ const TrackOrderPage = () => {
               <p className="mt-1 text-sm text-gray-500">View and track all your past orders</p>
             </div>
             <button
-              onClick={() => fetchOrders()}
-              disabled={orders_loading}
+              onClick={handleManualRefresh}
+              disabled={orders_loading || isRefreshing}
               className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-600 shadow-sm transition-all hover:border-primary-300 hover:text-primary-600 disabled:opacity-50"
             >
-              <RefreshOutlinedIcon style={{ fontSize: 16 }} className={orders_loading ? 'animate-spin' : ''} />
+              <RefreshOutlinedIcon style={{ fontSize: 16 }} className={orders_loading || isRefreshing ? 'animate-spin' : ''} />
               Refresh
             </button>
           </div>
@@ -198,9 +243,15 @@ const TrackOrderPage = () => {
                     onCancel={cancelling ? undefined : handleCancel}
                   />
                   <div className="rounded-3xl border border-gray-100 bg-white p-6 shadow-xl shadow-black/5 sm:p-8">
-                    <h2 className="mb-6 text-lg font-extrabold text-gray-900">
-                      Delivery Progress
-                    </h2>
+                    <div className="mb-6 flex items-center justify-between">
+                      <h2 className="text-lg font-extrabold text-gray-900">
+                        Delivery Progress
+                      </h2>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                        <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                        Live Updates (10s)
+                      </span>
+                    </div>
 
                     {/* Tracking loading */}
                     {tracking_loading && (

@@ -3,9 +3,12 @@ import { useNavigate } from "react-router-dom";
 
 import PersonOutlinedIcon from "@mui/icons-material/PersonOutlined";
 import ShoppingBagOutlinedIcon from "@mui/icons-material/ShoppingBagOutlined";
+import UndoOutlinedIcon from "@mui/icons-material/UndoOutlined";
 import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
-import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
+import AutorenewOutlinedIcon from "@mui/icons-material/AutorenewOutlined";
 import CardGiftcardOutlinedIcon from "@mui/icons-material/CardGiftcardOutlined";
+import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
+import HelpOutlineOutlinedIcon from "@mui/icons-material/HelpOutlineOutlined";
 
 import LocationOnOutlinedIcon from "@mui/icons-material/LocationOnOutlined";
 import NotificationsNoneOutlinedIcon from "@mui/icons-material/NotificationsNoneOutlined";
@@ -22,20 +25,30 @@ const MENU_ITEMS = [
     path: "/account/orders",
   },
   {
+    label: "Returns & Refunds",
+    Icon: UndoOutlinedIcon,
+    path: "/account/returns",
+  },
+  {
     label: "Track Order",
     Icon: LocalShippingOutlinedIcon,
     path: "/account/track",
   },
   { label: "My Wishlist", Icon: FavoriteBorderIcon, path: "/account/wishlist" },
   {
-    label: "Wallet",
-    Icon: AccountBalanceWalletOutlinedIcon,
-    path: "/account/wallet",
+    label: "Subscription",
+    Icon: AutorenewOutlinedIcon,
+    path: "/account/subscriptions",
   },
   {
     label: "Referral",
     Icon: CardGiftcardOutlinedIcon,
     path: "/account/referral",
+  },
+  {
+    label: "Wallet",
+    Icon: AccountBalanceWalletOutlinedIcon,
+    path: "/account/wallet",
   },
   {
     label: "My Address",
@@ -46,6 +59,11 @@ const MENU_ITEMS = [
     label: "Notifications",
     Icon: NotificationsNoneOutlinedIcon,
     path: "/account/notifications",
+  },
+  {
+    label: "Help & Support",
+    Icon: HelpOutlineOutlinedIcon,
+    path: "/account/help",
   },
 ];
 
@@ -127,7 +145,7 @@ const UserProfile = ({ isAuthenticated, user, onLogout, onLogin }) => {
 
       {/* ── Dropdown panel ── */}
       {open && (
-        <div className="absolute right-0 top-[calc(100%+10px)] z-50 w-64 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-2xl shadow-black/10">
+        <div className="absolute right-0 top-[calc(100%+10px)] z-50 flex max-h-[calc(100dvh-7rem)] w-64 flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-2xl shadow-black/10">
           {/* User info header */}
           <div className="border-b border-gray-100 bg-gradient-to-br from-primary-50 to-white px-5 py-4">
             <div className="flex items-center gap-3">
@@ -154,7 +172,7 @@ const UserProfile = ({ isAuthenticated, user, onLogout, onLogin }) => {
           </div>
 
           {/* Menu items */}
-          <div className="py-2">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-2">
             {MENU_ITEMS.map(({ label, Icon, path }) => (
               <button
                 key={label}
@@ -178,7 +196,7 @@ const UserProfile = ({ isAuthenticated, user, onLogout, onLogin }) => {
           </div>
 
           {/* Logout */}
-          <div className="border-t border-gray-100 px-3 py-2.5">
+          <div className="shrink-0 border-t border-gray-100 px-3 py-2.5">
             <button
               onClick={() => {
                 onLogout();

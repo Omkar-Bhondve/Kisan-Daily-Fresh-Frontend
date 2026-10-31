@@ -17,6 +17,9 @@ import { createOtpAuthSlice } from "./slices/otpAuthSlice";
 import { createBannersSlice } from "./slices/bannersSlice";
 import { createSubscriptionsSlice } from "./slices/subscriptionsSlice";
 import { createReturnsSlice } from "./slices/returnsSlice";
+import { createWalletSlice } from "./slices/walletSlice";
+import { createLocationSlice } from "./slices/locationSlice";
+import { createNotifyMeSlice } from "./slices/notifyMeSlice";
 
 const useStore = create(
   persist(
@@ -37,6 +40,9 @@ const useStore = create(
       ...createBannersSlice(set, get),
       ...createSubscriptionsSlice(set, get),
       ...createReturnsSlice(set, get),
+      ...createWalletSlice(set, get),
+      ...createLocationSlice(set, get),
+      ...createNotifyMeSlice(set, get),
     }),
     {
       name: "kissanfresh-storage",

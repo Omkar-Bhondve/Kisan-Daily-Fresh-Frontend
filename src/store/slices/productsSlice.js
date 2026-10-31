@@ -1,70 +1,9 @@
-import { buildApiUrl, buildAssetUrl } from "../../utils/api";
+import { buildApiUrl } from "../../utils/api";
 import { matchesProductSearch } from "../../utils/matchesProductSearch";
+import { getActivePincode } from "../../utils/location";
+import { normalizeProductCard } from "../../utils/normalizeProductCard";
 
-const normalizeProduct = (product) => {
-  const imageUrls = [
-    product.image,
-    product.image_url,
-    product.product_image,
-    product.primary_image,
-    product.image1,
-    product.image2,
-    product.image3,
-    product.image4,
-    product.image5,
-    product.image6,
-    ...(Array.isArray(product.gallery_images) ? product.gallery_images : []),
-  ]
-    .filter(Boolean)
-    .map(buildAssetUrl);
-  const validImageUrls = [...new Set(imageUrls.filter(Boolean))];
 
-  const firstVariant = Array.isArray(product.variants) ? product.variants[0] : null;
-  const priceVal = Number.parseFloat(
-    firstVariant?.discount_price ?? firstVariant?.price ?? product.starting_price ?? product.price ?? 0
-  );
-  const origPriceVal = Number.parseFloat(
-    firstVariant?.original_price ?? firstVariant?.originalPrice ?? product.original_price ?? product.originalPrice ?? priceVal
-  );
-
-  const price = Number.isNaN(priceVal) ? 0 : priceVal;
-  const originalPrice = Number.isNaN(origPriceVal) ? price : origPriceVal;
-  const allVariants = Array.isArray(product.variants) ? product.variants : [];
-  let maxDiscount = 0;
-  if (allVariants.length > 0) {
-    allVariants.forEach((v) => {
-      const vPrice = Number.parseFloat(v.discount_price ?? v.price ?? 0);
-      const vOrig = Number.parseFloat(v.original_price ?? v.originalPrice ?? vPrice);
-      if (vOrig > vPrice && vOrig > 0) {
-        const d = Math.round(((vOrig - vPrice) / vOrig) * 100);
-        if (d > maxDiscount) maxDiscount = d;
-      }
-    });
-  }
-  if (maxDiscount === 0 && originalPrice > price && originalPrice > 0) {
-    maxDiscount = Math.round(((originalPrice - price) / originalPrice) * 100);
-  }
-
-  return {
-    ...product,
-    id: product.product_id,
-    product_id: product.product_id,
-    name: product.name ?? product.product_name ?? "Product",
-    category: product.category_name || "",
-    subcategory: product.subcategory_name || "",
-    image: validImageUrls[0] || null,
-    image2: validImageUrls[1] || null,
-    images: validImageUrls,
-    price,
-    originalPrice,
-    discount: maxDiscount,
-    unit: product.variants?.[0]?.unit_name ?? product.variants?.[0]?.unit ?? product.unit_name ?? (product.unit && product.unit !== "unit" ? product.unit : ""),
-    unit_name: product.variants?.[0]?.unit_name ?? product.unit_name ?? null,
-    inStock: true,
-    rating: 0,
-    created_at: product.created_at || new Date().toISOString(),
-  };
-};
 
 export const createProductsSlice = (set, get) => ({
   products: [],
@@ -78,7 +17,17 @@ export const createProductsSlice = (set, get) => ({
   max_price: 10000,
   filters: {},
 
-  fetchProducts: async (categorySlug = null) => {
+  /**
+   * Fetch the product catalog from GET /api/v1/customer/products/list
+   *
+   * @param {string|null} categorySlug  - Category slug or null for all products
+   * @param {object}      location      - Optional location context
+   *   { pincode, latitude, longitude, address_id }
+   *   Any supplied values are forwarded to the API so it returns store-specific stock.
+   *   Priority follows the backend resolution hierarchy:
+   *   address_id > lat/lng > pincode
+   */
+  fetchProducts: async (categorySlug = null, location = {}) => {
     const requestId = (get()._fetchRequestId || 0) + 1;
     const normalizedSlug = categorySlug && categorySlug !== 'all' ? String(categorySlug).trim() : null;
 
@@ -92,10 +41,18 @@ export const createProductsSlice = (set, get) => ({
     });
 
     try {
-      const url = normalizedSlug
-        ? buildApiUrl(`/api/v1/customer/products/list?category=${encodeURIComponent(normalizedSlug)}&page=1&limit=100`)
-        : buildApiUrl(`/api/v1/customer/products/list?page=1&limit=100`);
+      // Build query params — always include pagination
+      const params = new URLSearchParams({ page: '1', limit: '100' });
+      if (normalizedSlug) params.set('category', normalizedSlug);
 
+      // Attach location context — pass pincode to catalog endpoint
+      const loc = location || {};
+      const resolvedPin = loc.pincode || getActivePincode(get());
+      if (resolvedPin) {
+        params.set('pincode', String(resolvedPin));
+      }
+
+      const url = buildApiUrl(`/api/v1/customer/products/list?${params.toString()}`);
       const response = await fetch(url);
       if (!response.ok) throw new Error("Failed to fetch products");
 
@@ -108,7 +65,7 @@ export const createProductsSlice = (set, get) => ({
       }
 
       const rawList = data.data?.products ?? data.data ?? [];
-      const products = rawList.map(normalizeProduct);
+      const products = rawList.map(normalizeProductCard);
       const highestPrice = products.reduce((max, p) => p.price > max ? p.price : max, 0);
 
       set({

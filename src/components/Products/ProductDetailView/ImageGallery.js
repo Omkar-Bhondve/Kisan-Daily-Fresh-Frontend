@@ -9,7 +9,7 @@ const ImageGallery = ({ images = [], productName = "Product", discount = 0 }) =>
     clearInterval(autoScrollRef.current);
     autoScrollRef.current = setInterval(() => {
       setSelectedImage((prev) => (prev + 1) % imgCount);
-    }, 5000);
+    }, 7000);
   };
 
   useEffect(() => {

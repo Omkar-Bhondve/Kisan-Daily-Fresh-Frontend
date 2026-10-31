@@ -33,7 +33,11 @@ export const apiFetch = async (path, { body, method = 'GET', auth = true, ...opt
   const json = await res.json();
 
   if (!res.ok || json.success === false) {
-    throw new Error(json.message || `Request failed with status ${res.status}`);
+    const error = new Error(json.message || `Request failed with status ${res.status}`);
+    error.code = json.code ?? json.error_code ?? null;
+    error.amount_needed = json.amount_needed ?? null;
+    error.details = json;
+    throw error;
   }
 
   return json;

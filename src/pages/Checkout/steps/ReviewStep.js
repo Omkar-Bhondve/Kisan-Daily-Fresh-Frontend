@@ -16,14 +16,20 @@ const isOutOfStock = (item) => {
 
 const resolveVariant = (item) => {
   if (typeof item.variant === 'string' && item.variant.trim()) return item.variant.trim();
-  const n = item.variant_name ?? '';
-  const u = item.unit_name ?? item.variant_unit ?? '';
+  const variant = item.variant && typeof item.variant === 'object' ? item.variant : {};
+  const product = item.product && typeof item.product === 'object' ? item.product : {};
+  const n = item.variant_name ?? variant.variant_name ?? variant.name ?? product.variant_name ?? '';
+  const u =
+    item.unit_name ??
+    item.variant_unit ??
+    item.unit ??
+    item.quantity_unit ??
+    variant.unit_name ??
+    variant.unit ??
+    product.unit_name ??
+    product.unit ??
+    '';
   if (n || u) return `${n} ${u}`.trim();
-  if (item.variant && typeof item.variant === 'object') {
-    const vn = item.variant.variant_name ?? '';
-    const vu = item.variant.unit_name ?? '';
-    if (vn || vu) return `${vn} ${vu}`.trim();
-  }
   return null;
 };
 

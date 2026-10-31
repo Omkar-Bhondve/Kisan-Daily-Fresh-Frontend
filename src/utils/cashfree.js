@@ -25,13 +25,33 @@ export const openCashfreeCheckout = async ({
   });
 };
 
-/**
- * Redirect to the Cashfree UPI AutoPay mandate auth page.
- * payment_link is generated server-side via GET /subscriptions/{cf_subscription_id}/auth-link.
- */
-export const openCashfreeSubscription = ({ paymentLink }) => {
-  if (!paymentLink) throw new Error('No payment_link returned from server — backend must call Cashfree auth-link API');
-  window.location.href = paymentLink;
+/** Open Cashfree hosted subscription checkout from the create-subscription response. */
+export const openCashfreeSubscription = async ({
+  paymentLink,
+  subscriptionSessionId,
+}) => {
+  if (paymentLink) {
+    window.location.href = paymentLink;
+    return;
+  }
+
+  if (!subscriptionSessionId) {
+    throw new Error("Cashfree did not return a subscription session ID.");
+  }
+
+  const cashfree = await loadCashfree();
+  if (typeof cashfree?.subscriptionsCheckout !== "function") {
+    throw new Error("Cashfree subscription checkout is unavailable in this SDK.");
+  }
+
+  const result = await cashfree.subscriptionsCheckout({
+    subsSessionId: subscriptionSessionId,
+    redirectTarget: "_self",
+  });
+  if (result?.error) {
+    throw new Error(result.error.message || "Cashfree could not open subscription checkout.");
+  }
+  return result;
 };
 
 export const shouldVerifyCashfreePayment = (result) =>

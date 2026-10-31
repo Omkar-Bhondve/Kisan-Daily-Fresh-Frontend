@@ -325,17 +325,17 @@ export const buildSingleInvoiceHtml = (order) => {
     const displayName = variant ? `${name} (${variant})` : name;
 
     return `
-      <tr style="border-bottom: 1px solid #f3f4f6; font-size: 11px;">
-        <td style="padding: 7px 4px; text-align: center; color: #111827;">${idx + 1}</td>
-        <td style="padding: 7px 8px; text-align: left; color: #111827; font-weight: 500;">${displayName}</td>
-        <td style="padding: 7px 4px; text-align: center; color: #111827;">${hsn}</td>
-        <td style="padding: 7px 4px; text-align: center; color: #111827;">${formattedQty}</td>
-        <td style="padding: 7px 4px; text-align: center; color: #111827;">${unit}</td>
-        <td style="padding: 7px 4px; text-align: right; color: #111827;">${formatNumber(unitPrice)}</td>
-        <td style="padding: 7px 4px; text-align: right; color: #111827;">${formatNumber(taxable)}</td>
-        <td style="padding: 7px 4px; text-align: center; color: #111827;">${gstRate}%</td>
-        <td style="padding: 7px 4px; text-align: right; color: #111827;">${formatNumber(gstAmt)}</td>
-        <td style="padding: 7px 8px; text-align: right; color: #111827;">${formatNumber(rowTotal)}</td>
+      <tr>
+        <td class="center">${idx + 1}</td>
+        <td class="left">${displayName}</td>
+        <td class="center">${hsn}</td>
+        <td class="center">${formattedQty}</td>
+        <td class="center">${unit}</td>
+        <td class="right">${formatNumber(unitPrice)}</td>
+        <td class="right">${formatNumber(taxable)}</td>
+        <td class="center">${gstRate}%</td>
+        <td class="right">${formatNumber(gstAmt)}</td>
+        <td class="right">${formatNumber(rowTotal)}</td>
       </tr>
     `;
   }).join("") : `
@@ -373,103 +373,71 @@ export const buildSingleInvoiceHtml = (order) => {
   const totalItemsCount = items.length;
 
   return `
-    <div class="invoice-wrapper" style="max-width: 820px; margin: 0 auto 24px auto; background: #ffffff; padding: 28px 32px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #111827; box-sizing: border-box; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08); border-radius: 4px; page-break-after: always; break-after: page;">
+    <div class="invoice-wrapper">
 
       <!-- TOP HEADER -->
-      <table style="width: 100%; border-collapse: collapse; margin-bottom: 6px;">
+      <table class="inv-header-table">
         <tr>
           <!-- LEFT: LOGO + COMPANY DETAILS -->
-          <td style="vertical-align: top; width: 58%; padding-right: 12px;">
-            <table style="border-collapse: collapse;">
-              <tr>
-                <td style="vertical-align: top; width: 88px; padding-right: 14px;">
-                  <img src="${INVOICE_LOGO_BASE64}" alt="Kisan Daily Fresh" style="width: 82px; height: 82px; object-fit: contain; border-radius: 8px; display: block;" />
+          <td class="inv-header-left">
+            <table style="border-collapse:collapse;width:100%;">
+              <tr class="inv-logo-row">
+                <td class="inv-logo-cell">
+                  <img src="${INVOICE_LOGO_BASE64}" alt="Kisan Daily Fresh" class="inv-logo" />
                 </td>
-                <td style="vertical-align: top;">
-                  <div style="font-size: 23px; font-weight: 900; color: #006837; letter-spacing: -0.3px; line-height: 1.15;">KISAN DAILY FRESH</div>
-                  <div style="font-size: 11.5px; color: #78350f; font-weight: 600; margin-top: 3px;">Farm Fresh. Delivered to Your Doorstep.</div>
-                  <div style="font-size: 12.5px; font-weight: 800; color: #111827; margin-top: 6px;">KKISANFRESH DAILY PRIVATE LIMITED</div>
-                  <div style="font-size: 10.5px; color: #374151; line-height: 1.4; margin-top: 2px;">CTS No 1108/7, Office No 5, 6 Ground Floor,</div>
-                  <div style="font-size: 10.5px; color: #374151; line-height: 1.4;">Business Square Unnati Housing Soc, Model Colony,</div>
-                  <div style="font-size: 10.5px; color: #374151; line-height: 1.4;">Shivajinagar Pune 411016, Maharashtra, India</div>
-                  <div style="font-size: 10.5px; color: #374151; line-height: 1.4;">Phone: 9699664866</div>
-                  <div style="font-size: 10.5px; color: #374151; line-height: 1.4;">customercare@kisandailyfresh.in | www.kisandailyfresh.in</div>
+                <td class="inv-logo-text" style="vertical-align:top;">
+                  <div class="inv-brand-name">KISAN DAILY FRESH</div>
+                  <div class="inv-tagline">Farm Fresh. Delivered to Your Doorstep.</div>
+                  <div class="inv-company-name">KKISANFRESH DAILY PRIVATE LIMITED</div>
+                  <div class="inv-company-addr">CTS No 1108/7, Office No 5, 6 Ground Floor,<br>Business Square Unnati Housing Soc, Model Colony,<br>Shivajinagar Pune 411016, Maharashtra, India</div>
+                  <div class="inv-company-addr">Phone: 9699664866</div>
+                  <div class="inv-company-addr">customercare@kisandailyfresh.in | www.kisandailyfresh.in</div>
                 </td>
               </tr>
             </table>
-
             <!-- GSTIN & FSSAI BOX -->
-            <div style="margin-top: 10px; border: 1.5px solid #006837; border-radius: 6px; padding: 4px 14px; display: inline-block; font-size: 10.5px; font-weight: 700; color: #111827;">
+            <div class="inv-gstin-box">
               <span>GSTIN: 27AAMCK3978L1ZO</span>
-              <span style="margin-left: 24px;">FSSAI Lic. No.: 11526084000116</span>
+              <span>FSSAI Lic. No.: 11526084000116</span>
             </div>
           </td>
 
           <!-- RIGHT: SALES INVOICE BADGE & ORDER DETAILS -->
-          <td style="vertical-align: top; width: 42%; text-align: right;">
-            <div style="margin-bottom: 12px;">
-              <span style="background: #006837; color: #ffffff; padding: 7px 26px; border-radius: 6px; font-size: 15px; font-weight: 800; letter-spacing: 0.5px; display: inline-block; text-transform: uppercase;">SALES INVOICE</span>
-            </div>
-            <table style="width: 100%; font-size: 11px; border-collapse: collapse; text-align: left; margin-left: auto;">
-              <tr>
-                <td style="padding: 2px 0; color: #111827; width: 42%; font-weight: 500;">Invoice No. :</td>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">${formattedInvoiceNo}</td>
-              </tr>
-              <tr>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">Order No. :</td>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">${formattedOrderNo}</td>
-              </tr>
-              <tr>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">Order Date :</td>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">${formatInvoiceDate(orderPlacedAt)}</td>
-              </tr>
-              <tr>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">Invoice Date :</td>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">${formatInvoiceDate(orderInvoiceDate)}</td>
-              </tr>
-              <tr>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">Payment Mode :</td>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">${paymentMethod}</td>
-              </tr>
-              <tr>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">Payment Status :</td>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">${paymentStatus}</td>
-              </tr>
-              <tr>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">Delivery Option :</td>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">${deliveryOption}</td>
-              </tr>
-              ${deliveryTime ? `<tr>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">Delivery Time :</td>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">${deliveryTime}</td>
-              </tr>` : ""}
+          <td class="inv-header-right">
+            <div><span class="inv-badge">SALES INVOICE</span></div>
+            <table class="inv-details-table">
+              <tr><td class="inv-details-label">Invoice No. :</td><td>${formattedInvoiceNo}</td></tr>
+              <tr><td class="inv-details-label">Order No. :</td><td>${formattedOrderNo}</td></tr>
+              <tr><td class="inv-details-label">Order Date :</td><td>${formatInvoiceDate(orderPlacedAt)}</td></tr>
+              <tr><td class="inv-details-label">Invoice Date :</td><td>${formatInvoiceDate(orderInvoiceDate)}</td></tr>
+              <tr><td class="inv-details-label">Payment Mode :</td><td>${paymentMethod}</td></tr>
+              <tr><td class="inv-details-label">Payment Status :</td><td>${paymentStatus}</td></tr>
+              <tr><td class="inv-details-label">Delivery Option :</td><td>${deliveryOption}</td></tr>
+              ${deliveryTime ? `<tr><td class="inv-details-label">Delivery Time :</td><td>${deliveryTime}</td></tr>` : ""}
             </table>
           </td>
         </tr>
       </table>
 
       <!-- GREEN HORIZONTAL LINE -->
-      <div style="border-bottom: 2px solid #006837; margin: 12px 0 16px 0;"></div>
+      <div class="inv-divider"></div>
 
       <!-- BILL TO & DELIVERY ADDRESS -->
-      <table style="width: 100%; border-collapse: collapse; margin-bottom: 18px;">
+      <table class="inv-addr-table">
         <tr>
-          <!-- BILL TO -->
-          <td style="width: 50%; vertical-align: top; padding-right: 15px;">
-            <div style="font-size: 13px; font-weight: 800; color: #006837; margin-bottom: 6px; letter-spacing: 0.3px;">BILL TO</div>
-            <div style="font-size: 11px; color: #111827; line-height: 1.45;">
-              <div style="font-weight: 600;">${customerName}</div>
+          <td class="inv-addr-left">
+            <div class="inv-addr-title">BILL TO</div>
+            <div class="inv-addr-body">
+              <div class="inv-addr-name">${customerName}</div>
               ${billToLines.map(l => `<div>${l}</div>`).join("")}
               ${deliveryMobile ? `<div>Mobile: ${deliveryMobile}</div>` : ""}
               ${customerEmail ? `<div>Email: ${customerEmail}</div>` : ""}
             </div>
           </td>
-
-          <!-- DELIVERY ADDRESS -->
-          <td style="width: 50%; vertical-align: top; border-left: 1.5px solid #006837; padding-left: 20px;">
-            <div style="font-size: 13px; font-weight: 800; color: #006837; margin-bottom: 6px; letter-spacing: 0.3px;">DELIVERY ADDRESS</div>
-            <div style="font-size: 11px; color: #111827; line-height: 1.45;">
-              <div style="font-weight: 600;">${customerName}</div>
+          <td class="inv-addr-right">
+            <div class="inv-addr-title">DELIVERY ADDRESS</div>
+            <div class="inv-addr-body">
+              <div class="inv-addr-name">${customerName}</div>
               ${deliveryLines.map(l => `<div>${l}</div>`).join("")}
               ${deliveryMobile ? `<div>Mobile: ${deliveryMobile}</div>` : ""}
               ${landmark ? `<div>Landmark: ${landmark}</div>` : ""}
@@ -479,61 +447,46 @@ export const buildSingleInvoiceHtml = (order) => {
       </table>
 
       <!-- ITEMS TABLE -->
-      <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
-        <thead>
-          <tr style="background: #006837; color: #ffffff;">
-            <th style="padding: 7px 4px; font-size: 11px; font-weight: 700; text-align: center; width: 32px;">Sr.</th>
-            <th style="padding: 7px 8px; font-size: 11px; font-weight: 700; text-align: left;">Item Name</th>
-            <th style="padding: 7px 4px; font-size: 11px; font-weight: 700; text-align: center; width: 64px;">HSN/SAC</th>
-            <th style="padding: 7px 4px; font-size: 11px; font-weight: 700; text-align: center; width: 50px;">Qty</th>
-            <th style="padding: 7px 4px; font-size: 11px; font-weight: 700; text-align: center; width: 50px;">Unit</th>
-            <th style="padding: 7px 4px; font-size: 11px; font-weight: 700; text-align: right; width: 70px;">Unit Price</th>
-            <th style="padding: 7px 4px; font-size: 11px; font-weight: 700; text-align: right; width: 70px;">Taxable</th>
-            <th style="padding: 7px 4px; font-size: 11px; font-weight: 700; text-align: center; width: 50px;">GST %</th>
-            <th style="padding: 7px 4px; font-size: 11px; font-weight: 700; text-align: right; width: 65px;">GST Amt</th>
-            <th style="padding: 7px 8px; font-size: 11px; font-weight: 700; text-align: right; width: 70px;">Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${tableRowsHtml}
-        </tbody>
-      </table>
+      <div class="inv-items-scroll">
+        <table class="inv-items-table">
+          <thead>
+            <tr>
+              <th class="center" style="width:30px;">Sr.</th>
+              <th class="left">Item Name</th>
+              <th class="center" style="width:60px;">HSN/SAC</th>
+              <th class="center" style="width:46px;">Qty</th>
+              <th class="center" style="width:46px;">Unit</th>
+              <th class="right" style="width:68px;">Unit Price</th>
+              <th class="right" style="width:68px;">Taxable</th>
+              <th class="center" style="width:46px;">GST%</th>
+              <th class="right" style="width:62px;">GST Amt</th>
+              <th class="right" style="width:68px;">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${tableRowsHtml}
+          </tbody>
+        </table>
+      </div>
 
       <!-- BOTTOM SUMMARY -->
-      <table style="width: 100%; border-collapse: collapse;">
+      <table class="inv-summary-table">
         <tr>
-          <!-- LEFT: TOTAL ITEMS & AMOUNT IN WORDS -->
-          <td style="width: 52%; vertical-align: top; padding-right: 20px;">
-            <div style="font-size: 12.5px; font-weight: 700; color: #111827; margin-bottom: 24px;">Total Items: ${totalItemsCount}</div>
-            <div style="font-size: 11.5px; font-weight: 800; color: #006837; margin-bottom: 5px; text-transform: uppercase;">AMOUNT IN WORDS</div>
-            <div style="font-size: 11.5px; font-weight: 500; color: #111827; line-height: 1.45; max-width: 320px;">${amountInWords}</div>
+          <td class="inv-summary-left">
+            <div class="inv-total-items">Total Items: ${totalItemsCount}</div>
+            <div class="inv-words-label">AMOUNT IN WORDS</div>
+            <div class="inv-words-text">${amountInWords}</div>
           </td>
-
-          <!-- RIGHT: TOTALS & FINAL BILL -->
-          <td style="width: 48%; vertical-align: top;">
-            <table style="width: 100%; font-size: 11.5px; border-collapse: collapse;">
-              <tr>
-                <td style="padding: 4px 0; color: #111827; font-weight: 500;">Sub Total</td>
-                <td style="padding: 4px 0; text-align: right; color: #111827; font-weight: 600;">&#8377; ${formatNumber(displaySubtotal)}</td>
-              </tr>
-              <tr>
-                <td style="padding: 4px 0; color: #111827; font-weight: 500;">Delivery Charge (${deliveryChargeLabel})</td>
-                <td style="padding: 4px 0; text-align: right; color: #111827; font-weight: 600;">&#8377; ${formatNumber(deliveryCharge)}</td>
-              </tr>
-              <tr>
-                <td style="padding: 4px 0; color: #111827; font-weight: 500;">Taxable Amount</td>
-                <td style="padding: 4px 0; text-align: right; color: #111827; font-weight: 600;">&#8377; ${formatNumber(displaySubtotal)}</td>
-              </tr>
-              <tr>
-                <td style="padding: 4px 0; color: #111827; font-weight: 500;">Total GST</td>
-                <td style="padding: 4px 0; text-align: right; color: #111827; font-weight: 600;">&#8377; ${formatNumber(displayTax)}</td>
-              </tr>
+          <td class="inv-summary-right">
+            <table class="inv-totals-table">
+              <tr><td>Sub Total</td><td class="right">&#8377; ${formatNumber(displaySubtotal)}</td></tr>
+              <tr><td>Delivery Charge (${deliveryChargeLabel})</td><td class="right">&#8377; ${formatNumber(deliveryCharge)}</td></tr>
+              <tr><td>Taxable Amount</td><td class="right">&#8377; ${formatNumber(displaySubtotal)}</td></tr>
+              <tr><td>Total GST</td><td class="right">&#8377; ${formatNumber(displayTax)}</td></tr>
             </table>
-
-            <!-- FINAL BILL PILL -->
-            <div style="background: #006837; color: #ffffff; border-radius: 6px; padding: 7px 16px; margin-top: 10px; display: flex; justify-content: space-between; align-items: center;">
-              <span style="font-size: 14px; font-weight: 800; letter-spacing: 0.5px;">FINAL BILL</span>
-              <span style="font-size: 15px; font-weight: 800;">&#8377; ${formatNumber(finalBill)}</span>
+            <div class="inv-final-bill">
+              <span class="inv-final-label">FINAL BILL</span>
+              <span class="inv-final-amount">&#8377; ${formatNumber(finalBill)}</span>
             </div>
           </td>
         </tr>
@@ -585,7 +538,10 @@ export const createInvoiceDocument = (contentHtml, title = "Tax Invoice - Kisan 
         margin: 0 !important;
         max-width: 100% !important;
       }
+      .inv-items-scroll { overflow: visible !important; }
     }
+
+    /* ── Action Bar ── */
     .action-bar {
       max-width: 820px;
       margin: 0 auto 12px auto;
@@ -597,28 +553,233 @@ export const createInvoiceDocument = (contentHtml, title = "Tax Invoice - Kisan 
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 8px 18px;
+      padding: 9px 20px;
       font-size: 13px;
       font-weight: 700;
-      border-radius: 6px;
+      border-radius: 8px;
       border: none;
       cursor: pointer;
       background-color: #006837;
       color: #ffffff;
       text-decoration: none;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.1);
-      transition: background-color 0.2s ease;
+      box-shadow: 0 2px 6px rgba(0,104,55,0.25);
+      transition: background-color 0.2s ease, box-shadow 0.2s ease;
     }
-    .btn:hover {
-      background-color: #00502a;
+    .btn:hover { background-color: #00502a; box-shadow: 0 4px 10px rgba(0,104,55,0.3); }
+
+    /* ── Invoice Wrapper ── */
+    .invoice-wrapper {
+      max-width: 820px;
+      margin: 0 auto 24px auto;
+      background: #ffffff;
+      padding: 28px 32px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      color: #111827;
+      box-sizing: border-box;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+      border-radius: 8px;
+      page-break-after: always;
+      break-after: page;
+    }
+
+    /* ── Header: logo+company LEFT, invoice details RIGHT ── */
+    .inv-header-table { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
+    .inv-header-left  { vertical-align: top; width: 58%; padding-right: 12px; }
+    .inv-header-right { vertical-align: top; width: 42%; text-align: right; }
+    .inv-logo-cell    { vertical-align: top; width: 88px; padding-right: 14px; }
+    .inv-logo         { width: 82px; height: 82px; object-fit: contain; border-radius: 8px; display: block; }
+    .inv-brand-name   { font-size: 23px; font-weight: 900; color: #006837; letter-spacing: -0.3px; line-height: 1.15; }
+    .inv-tagline      { font-size: 11.5px; color: #78350f; font-weight: 600; margin-top: 3px; }
+    .inv-company-name { font-size: 12.5px; font-weight: 800; color: #111827; margin-top: 6px; }
+    .inv-company-addr { font-size: 10.5px; color: #374151; line-height: 1.4; margin-top: 2px; }
+    .inv-gstin-box    {
+      margin-top: 10px;
+      border: 1.5px solid #006837;
+      border-radius: 6px;
+      padding: 4px 12px;
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px 20px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #111827;
+    }
+    .inv-badge {
+      background: #006837;
+      color: #fff;
+      padding: 7px 26px;
+      border-radius: 6px;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      display: inline-block;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+    .inv-details-table { width: 100%; font-size: 11px; border-collapse: collapse; text-align: left; }
+    .inv-details-table td { padding: 2px 0; color: #111827; font-weight: 500; }
+    .inv-details-label { width: 44%; }
+
+    /* ── Divider ── */
+    .inv-divider { border-bottom: 2px solid #006837; margin: 12px 0 16px 0; }
+
+    /* ── Bill To / Delivery ── */
+    .inv-addr-table { width: 100%; border-collapse: collapse; margin-bottom: 18px; }
+    .inv-addr-left  { width: 50%; vertical-align: top; padding-right: 15px; }
+    .inv-addr-right { width: 50%; vertical-align: top; border-left: 1.5px solid #006837; padding-left: 20px; }
+    .inv-addr-title { font-size: 13px; font-weight: 800; color: #006837; margin-bottom: 6px; letter-spacing: 0.3px; }
+    .inv-addr-body  { font-size: 11px; color: #111827; line-height: 1.45; }
+    .inv-addr-name  { font-weight: 600; }
+
+    /* ── Items Table ── */
+    .inv-items-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 20px; }
+    .inv-items-table  { width: 100%; border-collapse: collapse; min-width: 620px; }
+    .inv-items-table thead tr { background: #006837; color: #ffffff; }
+    .inv-items-table th {
+      padding: 8px 4px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .inv-items-table th.left  { text-align: left;   padding-left: 8px; }
+    .inv-items-table th.right { text-align: right;  padding-right: 8px; }
+    .inv-items-table th.center{ text-align: center; }
+    .inv-items-table td {
+      padding: 7px 4px;
+      font-size: 11px;
+      color: #111827;
+      border-bottom: 1px solid #f3f4f6;
+    }
+    .inv-items-table td.left  { text-align: left;   font-weight: 500; padding-left: 8px; }
+    .inv-items-table td.right { text-align: right;  padding-right: 8px; }
+    .inv-items-table td.center{ text-align: center; }
+
+    /* ── Bottom Summary ── */
+    .inv-summary-table { width: 100%; border-collapse: collapse; }
+    .inv-summary-left  { width: 52%; vertical-align: top; padding-right: 20px; }
+    .inv-summary-right { width: 48%; vertical-align: top; }
+    .inv-total-items   { font-size: 12.5px; font-weight: 700; color: #111827; margin-bottom: 24px; }
+    .inv-words-label   { font-size: 11.5px; font-weight: 800; color: #006837; margin-bottom: 5px; text-transform: uppercase; }
+    .inv-words-text    { font-size: 11.5px; font-weight: 500; color: #111827; line-height: 1.45; }
+    .inv-totals-table  { width: 100%; font-size: 11.5px; border-collapse: collapse; }
+    .inv-totals-table td { padding: 4px 0; color: #111827; }
+    .inv-totals-table td.right { text-align: right; font-weight: 600; }
+    .inv-totals-table td.discount { color: #15803d; }
+    .inv-final-bill {
+      background: #006837;
+      color: #fff;
+      border-radius: 8px;
+      padding: 8px 16px;
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .inv-final-label  { font-size: 14px; font-weight: 800; letter-spacing: 0.5px; }
+    .inv-final-amount { font-size: 15px; font-weight: 800; }
+
+    /* ── Footer ── */
+    .inv-footer {
+      margin-top: 24px;
+      padding-top: 12px;
+      border-top: 1px dashed #d1d5db;
+      text-align: center;
+      color: #6b7280;
+      font-size: 10px;
+    }
+    .inv-footer-msg { font-weight: 600; color: #006837; font-size: 11px; margin-bottom: 2px; }
+
+    /* ══════════════════════════════════════
+       MOBILE  (≤ 600px)
+       ══════════════════════════════════════ */
+    @media (max-width: 600px) {
+      body { padding: 10px 6px; }
+
+      /* Action bar — full width stacked */
+      .action-bar {
+        flex-direction: column;
+        align-items: stretch;
+        margin-bottom: 10px;
+      }
+      .btn {
+        width: 100%;
+        justify-content: center;
+        padding: 11px 16px;
+        font-size: 14px;
+        border-radius: 10px;
+      }
+
+      /* Invoice wrapper — tight padding */
+      .invoice-wrapper { padding: 14px 12px; border-radius: 6px; }
+
+      /* ── Header: stack LEFT block, then RIGHT block ── */
+      .inv-header-table,
+      .inv-header-table tbody,
+      .inv-header-table tr { display: block; width: 100%; }
+      .inv-header-left  { display: block; width: 100%; padding-right: 0; margin-bottom: 14px; }
+      .inv-header-right { display: block; width: 100%; text-align: left; }
+
+      /* Logo row inside left block */
+      .inv-logo-row,
+      .inv-logo-inner { display: block; width: 100%; }
+      .inv-logo-cell  { display: inline-block; width: auto; padding-right: 12px; vertical-align: top; }
+      .inv-logo-text  { display: inline-block; vertical-align: top; max-width: calc(100% - 100px); }
+      .inv-logo       { width: 64px; height: 64px; }
+      .inv-brand-name { font-size: 18px; }
+      .inv-tagline    { font-size: 10px; }
+      .inv-company-name { font-size: 11px; }
+      .inv-company-addr { font-size: 9.5px; }
+
+      /* GSTIN / FSSAI wrap on mobile */
+      .inv-gstin-box { display: flex; flex-direction: column; gap: 3px; padding: 6px 10px; }
+
+      /* Badge + details table */
+      .inv-badge { font-size: 13px; padding: 6px 18px; margin-bottom: 10px; }
+      .inv-details-table { font-size: 10.5px; }
+      .inv-details-label { width: 48%; }
+
+      /* ── Bill To / Delivery: stack vertically ── */
+      .inv-addr-table,
+      .inv-addr-table tbody,
+      .inv-addr-table tr { display: block; width: 100%; }
+      .inv-addr-left  { display: block; width: 100%; padding-right: 0; margin-bottom: 14px; }
+      .inv-addr-right {
+        display: block;
+        width: 100%;
+        border-left: none;
+        border-top: 1.5px solid #006837;
+        padding-left: 0;
+        padding-top: 12px;
+      }
+      .inv-addr-title { font-size: 12px; }
+      .inv-addr-body  { font-size: 10.5px; }
+
+      /* ── Items table: horizontal scroll, smaller font ── */
+      .inv-items-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 4px; }
+      .inv-items-table  { min-width: 560px; }
+      .inv-items-table th,
+      .inv-items-table td { font-size: 9.5px; padding: 6px 3px; }
+      .inv-items-table th.left,
+      .inv-items-table td.left { padding-left: 6px; }
+      .inv-items-table th.right,
+      .inv-items-table td.right { padding-right: 6px; }
+
+      /* ── Bottom summary: stack left above right ── */
+      .inv-summary-table,
+      .inv-summary-table tbody,
+      .inv-summary-table tr { display: block; width: 100%; }
+      .inv-summary-left  { display: block; width: 100%; padding-right: 0; margin-bottom: 16px; }
+      .inv-summary-right { display: block; width: 100%; }
+      .inv-total-items   { margin-bottom: 10px; }
+      .inv-totals-table  { font-size: 11px; }
+      .inv-final-bill    { border-radius: 8px; padding: 10px 14px; }
+      .inv-final-label   { font-size: 13px; }
+      .inv-final-amount  { font-size: 14px; }
     }
   </style>
 </head>
 <body>
   <div class="action-bar no-print">
-    <button class="btn" onclick="window.print()">
-      🖨️ Print / Save as PDF
-    </button>
+    <button class="btn" onclick="window.print()">🖨️ Print / Save as PDF</button>
   </div>
   ${contentHtml}
 </body>
@@ -736,17 +897,17 @@ export const buildDynamicInvoiceHtml = (invoiceData) => {
     const total = formatNumber(item.total_amount ?? item.total ?? (Number(taxable) + Number(gstAmt)));
 
     return `
-      <tr style="border-bottom: 1px solid #f3f4f6; font-size: 11px;">
-        <td style="padding: 7px 4px; text-align: center; color: #111827;">${srNo}</td>
-        <td style="padding: 7px 8px; text-align: left; color: #111827; font-weight: 500;">${displayName}</td>
-        <td style="padding: 7px 4px; text-align: center; color: #111827;">${hsn}</td>
-        <td style="padding: 7px 4px; text-align: center; color: #111827;">${qty}</td>
-        <td style="padding: 7px 4px; text-align: center; color: #111827;">${unit}</td>
-        <td style="padding: 7px 4px; text-align: right; color: #111827;">${unitPrice}</td>
-        <td style="padding: 7px 4px; text-align: right; color: #111827;">${taxable}</td>
-        <td style="padding: 7px 4px; text-align: center; color: #111827;">${gstPercentage}</td>
-        <td style="padding: 7px 4px; text-align: right; color: #111827;">${gstAmt}</td>
-        <td style="padding: 7px 8px; text-align: right; color: #111827;">${total}</td>
+      <tr>
+        <td class="center">${srNo}</td>
+        <td class="left">${displayName}</td>
+        <td class="center">${hsn}</td>
+        <td class="center">${qty}</td>
+        <td class="center">${unit}</td>
+        <td class="right">${unitPrice}</td>
+        <td class="right">${taxable}</td>
+        <td class="center">${gstPercentage}</td>
+        <td class="right">${gstAmt}</td>
+        <td class="right">${total}</td>
       </tr>
     `;
   }).join("") : `
@@ -774,101 +935,71 @@ export const buildDynamicInvoiceHtml = (invoiceData) => {
   const footerTerms = footer.terms || "This is a computer generated invoice and does not require a physical signature.";
 
   return `
-    <div class="invoice-wrapper" style="max-width: 820px; margin: 0 auto 24px auto; background: #ffffff; padding: 28px 32px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #111827; box-sizing: border-box; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08); border-radius: 4px; page-break-after: always; break-after: page;">
+    <div class="invoice-wrapper">
 
       <!-- TOP HEADER -->
-      <table style="width: 100%; border-collapse: collapse; margin-bottom: 6px;">
+      <table class="inv-header-table">
         <tr>
           <!-- LEFT: LOGO + COMPANY DETAILS -->
-          <td style="vertical-align: top; width: 58%; padding-right: 12px;">
-            <table style="border-collapse: collapse;">
-              <tr>
-                <td style="vertical-align: top; width: 88px; padding-right: 14px;">
-                  <img src="${logoUrl}" alt="${brandName}" onerror="this.onerror=null;this.src='${INVOICE_LOGO_BASE64}'" style="width: 82px; height: 82px; object-fit: contain; border-radius: 8px; display: block;" />
+          <td class="inv-header-left">
+            <table style="border-collapse:collapse;width:100%;">
+              <tr class="inv-logo-row">
+                <td class="inv-logo-cell">
+                  <img src="${logoUrl}" alt="${brandName}" onerror="this.onerror=null;this.src='${INVOICE_LOGO_BASE64}'" class="inv-logo" />
                 </td>
-                <td style="vertical-align: top;">
-                  <div style="font-size: 23px; font-weight: 900; color: #006837; letter-spacing: -0.3px; line-height: 1.15;">${brandName}</div>
-                  <div style="font-size: 11.5px; color: #78350f; font-weight: 600; margin-top: 3px;">${tagline}</div>
-                  <div style="font-size: 12.5px; font-weight: 800; color: #111827; margin-top: 6px;">${companyName}</div>
-                  <div style="font-size: 10.5px; color: #374151; line-height: 1.4; margin-top: 2px;">${companyAddress}</div>
-                  <div style="font-size: 10.5px; color: #374151; line-height: 1.4;">Phone: ${companyPhone}</div>
-                  <div style="font-size: 10.5px; color: #374151; line-height: 1.4;">${companyEmail} | ${companyWebsite}</div>
+                <td class="inv-logo-text" style="vertical-align:top;">
+                  <div class="inv-brand-name">${brandName}</div>
+                  <div class="inv-tagline">${tagline}</div>
+                  <div class="inv-company-name">${companyName}</div>
+                  <div class="inv-company-addr">${companyAddress}</div>
+                  <div class="inv-company-addr">Phone: ${companyPhone}</div>
+                  <div class="inv-company-addr">${companyEmail} | ${companyWebsite}</div>
                 </td>
               </tr>
             </table>
-
             <!-- GSTIN & FSSAI BOX -->
-            <div style="margin-top: 10px; border: 1.5px solid #006837; border-radius: 6px; padding: 4px 14px; display: inline-block; font-size: 10.5px; font-weight: 700; color: #111827;">
+            <div class="inv-gstin-box">
               <span>GSTIN: ${gstin}</span>
-              <span style="margin-left: 24px;">FSSAI Lic. No.: ${fssai}</span>
+              <span>FSSAI Lic. No.: ${fssai}</span>
             </div>
           </td>
 
           <!-- RIGHT: SALES INVOICE BADGE & ORDER DETAILS -->
-          <td style="vertical-align: top; width: 42%; text-align: right;">
-            <div style="margin-bottom: 12px;">
-              <span style="background: #006837; color: #ffffff; padding: 7px 26px; border-radius: 6px; font-size: 15px; font-weight: 800; letter-spacing: 0.5px; display: inline-block; text-transform: uppercase;">${invoiceTitle}</span>
-            </div>
-            <table style="width: 100%; font-size: 11px; border-collapse: collapse; text-align: left; margin-left: auto;">
-              <tr>
-                <td style="padding: 2px 0; color: #111827; width: 42%; font-weight: 500;">Invoice No. :</td>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">${invoiceNo}</td>
-              </tr>
-              <tr>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">Order No. :</td>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">${orderNo}</td>
-              </tr>
-              <tr>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">Order Date :</td>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">${orderDate}</td>
-              </tr>
-              <tr>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">Invoice Date :</td>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">${invoiceDate}</td>
-              </tr>
-              <tr>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">Payment Mode :</td>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">${paymentMode}</td>
-              </tr>
-              <tr>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">Payment Status :</td>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">${paymentStatus}</td>
-              </tr>
-              <tr>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">Delivery Option :</td>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">${deliveryOption}</td>
-              </tr>
-              ${deliveryTime ? `<tr>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">Delivery Time :</td>
-                <td style="padding: 2px 0; color: #111827; font-weight: 500;">${deliveryTime}</td>
-              </tr>` : ""}
+          <td class="inv-header-right">
+            <div><span class="inv-badge">${invoiceTitle}</span></div>
+            <table class="inv-details-table">
+              <tr><td class="inv-details-label">Invoice No. :</td><td>${invoiceNo}</td></tr>
+              <tr><td class="inv-details-label">Order No. :</td><td>${orderNo}</td></tr>
+              <tr><td class="inv-details-label">Order Date :</td><td>${orderDate}</td></tr>
+              <tr><td class="inv-details-label">Invoice Date :</td><td>${invoiceDate}</td></tr>
+              <tr><td class="inv-details-label">Payment Mode :</td><td>${paymentMode}</td></tr>
+              <tr><td class="inv-details-label">Payment Status :</td><td>${paymentStatus}</td></tr>
+              <tr><td class="inv-details-label">Delivery Option :</td><td>${deliveryOption}</td></tr>
+              ${deliveryTime ? `<tr><td class="inv-details-label">Delivery Time :</td><td>${deliveryTime}</td></tr>` : ""}
             </table>
           </td>
         </tr>
       </table>
 
       <!-- GREEN HORIZONTAL LINE -->
-      <div style="border-bottom: 2px solid #006837; margin: 12px 0 16px 0;"></div>
+      <div class="inv-divider"></div>
 
       <!-- BILL TO & DELIVERY ADDRESS -->
-      <table style="width: 100%; border-collapse: collapse; margin-bottom: 18px;">
+      <table class="inv-addr-table">
         <tr>
-          <!-- BILL TO -->
-          <td style="width: 50%; vertical-align: top; padding-right: 15px;">
-            <div style="font-size: 13px; font-weight: 800; color: #006837; margin-bottom: 6px; letter-spacing: 0.3px;">BILL TO</div>
-            <div style="font-size: 11px; color: #111827; line-height: 1.45;">
-              <div style="font-weight: 600;">${billToName}</div>
+          <td class="inv-addr-left">
+            <div class="inv-addr-title">BILL TO</div>
+            <div class="inv-addr-body">
+              <div class="inv-addr-name">${billToName}</div>
               ${billAddressLines.map(l => `<div>${l}</div>`).join("")}
               ${billToMobile ? `<div>Mobile: ${billToMobile}</div>` : ""}
               ${billToEmail ? `<div>Email: ${billToEmail}</div>` : ""}
             </div>
           </td>
-
-          <!-- DELIVERY ADDRESS -->
-          <td style="width: 50%; vertical-align: top; border-left: 1.5px solid #006837; padding-left: 20px;">
-            <div style="font-size: 13px; font-weight: 800; color: #006837; margin-bottom: 6px; letter-spacing: 0.3px;">DELIVERY ADDRESS</div>
-            <div style="font-size: 11px; color: #111827; line-height: 1.45;">
-              <div style="font-weight: 600;">${deliveryName}</div>
+          <td class="inv-addr-right">
+            <div class="inv-addr-title">DELIVERY ADDRESS</div>
+            <div class="inv-addr-body">
+              <div class="inv-addr-name">${deliveryName}</div>
               ${deliveryAddressLines.map(l => `<div>${l}</div>`).join("")}
               ${deliveryMobile ? `<div>Mobile: ${deliveryMobile}</div>` : ""}
               ${landmark ? `<div>Landmark: ${landmark}</div>` : ""}
@@ -878,74 +1009,55 @@ export const buildDynamicInvoiceHtml = (invoiceData) => {
       </table>
 
       <!-- ITEMS TABLE -->
-      <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
-        <thead>
-          <tr style="background: #006837; color: #ffffff;">
-            <th style="padding: 7px 4px; font-size: 11px; font-weight: 700; text-align: center; width: 32px;">Sr.</th>
-            <th style="padding: 7px 8px; font-size: 11px; font-weight: 700; text-align: left;">Item Name</th>
-            <th style="padding: 7px 4px; font-size: 11px; font-weight: 700; text-align: center; width: 64px;">HSN/SAC</th>
-            <th style="padding: 7px 4px; font-size: 11px; font-weight: 700; text-align: center; width: 50px;">Qty</th>
-            <th style="padding: 7px 4px; font-size: 11px; font-weight: 700; text-align: center; width: 50px;">Unit</th>
-            <th style="padding: 7px 4px; font-size: 11px; font-weight: 700; text-align: right; width: 70px;">Unit Price</th>
-            <th style="padding: 7px 4px; font-size: 11px; font-weight: 700; text-align: right; width: 70px;">Taxable</th>
-            <th style="padding: 7px 4px; font-size: 11px; font-weight: 700; text-align: center; width: 50px;">GST %</th>
-            <th style="padding: 7px 4px; font-size: 11px; font-weight: 700; text-align: right; width: 65px;">GST Amt</th>
-            <th style="padding: 7px 8px; font-size: 11px; font-weight: 700; text-align: right; width: 70px;">Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${tableRowsHtml}
-        </tbody>
-      </table>
+      <div class="inv-items-scroll">
+        <table class="inv-items-table">
+          <thead>
+            <tr>
+              <th class="center" style="width:30px;">Sr.</th>
+              <th class="left">Item Name</th>
+              <th class="center" style="width:60px;">HSN/SAC</th>
+              <th class="center" style="width:46px;">Qty</th>
+              <th class="center" style="width:46px;">Unit</th>
+              <th class="right" style="width:68px;">Unit Price</th>
+              <th class="right" style="width:68px;">Taxable</th>
+              <th class="center" style="width:46px;">GST%</th>
+              <th class="right" style="width:62px;">GST Amt</th>
+              <th class="right" style="width:68px;">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${tableRowsHtml}
+          </tbody>
+        </table>
+      </div>
 
       <!-- BOTTOM SUMMARY -->
-      <table style="width: 100%; border-collapse: collapse;">
+      <table class="inv-summary-table">
         <tr>
-          <!-- LEFT: TOTAL ITEMS & AMOUNT IN WORDS -->
-          <td style="width: 52%; vertical-align: top; padding-right: 20px;">
-            <div style="font-size: 12.5px; font-weight: 700; color: #111827; margin-bottom: 24px;">Total Items: ${totalItems}</div>
-            <div style="font-size: 11.5px; font-weight: 800; color: #006837; margin-bottom: 5px; text-transform: uppercase;">AMOUNT IN WORDS</div>
-            <div style="font-size: 11.5px; font-weight: 500; color: #111827; line-height: 1.45; max-width: 320px;">${amountInWords}</div>
+          <td class="inv-summary-left">
+            <div class="inv-total-items">Total Items: ${totalItems}</div>
+            <div class="inv-words-label">AMOUNT IN WORDS</div>
+            <div class="inv-words-text">${amountInWords}</div>
           </td>
-
-          <!-- RIGHT: TOTALS & FINAL BILL -->
-          <td style="width: 48%; vertical-align: top;">
-            <table style="width: 100%; font-size: 11.5px; border-collapse: collapse;">
-              <tr>
-                <td style="padding: 4px 0; color: #111827; font-weight: 500;">Sub Total</td>
-                <td style="padding: 4px 0; text-align: right; color: #111827; font-weight: 600;">&#8377; ${subTotal}</td>
-              </tr>
-              <tr>
-                <td style="padding: 4px 0; color: #111827; font-weight: 500;">${deliveryChargeLabel}</td>
-                <td style="padding: 4px 0; text-align: right; color: #111827; font-weight: 600;">&#8377; ${deliveryCharge}</td>
-              </tr>
-              ${discountAmount > 0 ? `
-              <tr>
-                <td style="padding: 4px 0; color: #15803d; font-weight: 500;">Discount</td>
-                <td style="padding: 4px 0; text-align: right; color: #15803d; font-weight: 600;">- &#8377; ${formatNumber(discountAmount)}</td>
-              </tr>` : ""}
-              <tr>
-                <td style="padding: 4px 0; color: #111827; font-weight: 500;">Taxable Amount</td>
-                <td style="padding: 4px 0; text-align: right; color: #111827; font-weight: 600;">&#8377; ${taxableAmount}</td>
-              </tr>
-              <tr>
-                <td style="padding: 4px 0; color: #111827; font-weight: 500;">Total GST</td>
-                <td style="padding: 4px 0; text-align: right; color: #111827; font-weight: 600;">&#8377; ${totalGst}</td>
-              </tr>
+          <td class="inv-summary-right">
+            <table class="inv-totals-table">
+              <tr><td>Sub Total</td><td class="right">&#8377; ${subTotal}</td></tr>
+              <tr><td>Taxable Amount</td><td class="right">&#8377; ${taxableAmount}</td></tr>
+              <tr><td>${deliveryChargeLabel}</td><td class="right">&#8377; ${deliveryCharge}</td></tr>
+              ${discountAmount > 0 ? `<tr><td class="discount">Discount</td><td class="right discount">- &#8377; ${formatNumber(discountAmount)}</td></tr>` : ""}
+              <tr><td>Total GST</td><td class="right">&#8377; ${totalGst}</td></tr>
             </table>
-
-            <!-- FINAL BILL PILL -->
-            <div style="background: #006837; color: #ffffff; border-radius: 6px; padding: 7px 16px; margin-top: 10px; display: flex; justify-content: space-between; align-items: center;">
-              <span style="font-size: 14px; font-weight: 800; letter-spacing: 0.5px;">FINAL BILL</span>
-              <span style="font-size: 15px; font-weight: 800;">&#8377; ${finalBill}</span>
+            <div class="inv-final-bill">
+              <span class="inv-final-label">FINAL BILL</span>
+              <span class="inv-final-amount">&#8377; ${finalBill}</span>
             </div>
           </td>
         </tr>
       </table>
 
       <!-- FOOTER -->
-      <div style="margin-top: 24px; padding-top: 12px; border-top: 1px dashed #d1d5db; text-align: center; color: #6b7280; font-size: 10px;">
-        <div style="font-weight: 600; color: #006837; font-size: 11px; margin-bottom: 2px;">${footerMessage}</div>
+      <div class="inv-footer">
+        <div class="inv-footer-msg">${footerMessage}</div>
         <div>${footerTerms}</div>
       </div>
 

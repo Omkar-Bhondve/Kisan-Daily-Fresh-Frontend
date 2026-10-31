@@ -13,8 +13,11 @@ import {
   FaChevronRight,
   FaFileInvoice,
   FaSyncAlt,
+  FaCartPlus,
+  FaUndo,
 } from "react-icons/fa";
 import { buildAssetUrl } from "../../../../utils/api";
+import { getProductPath } from "../../../../utils/productSlug";
 import { fetchAndDownloadInvoice } from "../../../../utils/invoiceGenerator";
 import {
   STATUS_CONFIG,
@@ -52,10 +55,11 @@ const ProductThumb = ({ src, name }) => {
 
 /* ─── OrderCard ─────────────────────────────────────────────── */
 
-const OrderCard = ({ order, onCancel, onRequestReturnItem, onDownloadInvoice }) => {
+const OrderCard = ({ order, onCancel, onRequestReturnItem, onDownloadInvoice, onReorder }) => {
   const navigate = useNavigate();
   const [showAllItems, setShowAllItems] = useState(false);
   const [downloadingInvoice, setDownloadingInvoice] = useState(false);
+  const [reordering, setReordering] = useState(false);
 
   // Field mapping: new API shape (order_status, placed_at, ...) with
   // fallbacks to old shape (status, created_at, ...) so nothing breaks.
@@ -214,32 +218,47 @@ const OrderCard = ({ order, onCancel, onRequestReturnItem, onDownloadInvoice }) 
               parts.push(`x${qty}`);
               if (unitPrice > 0) parts.push(`${formatRs(unitPrice)} each`);
 
+              const productPath = getProductPath({
+                product_id: item.product_id,
+                product_slug: item.product_slug ?? item.slug,
+                product_name: name,
+              });
+
               return (
                 <div key={item.order_item_id ?? item.product_id ?? idx} className="flex items-center gap-3">
-                  {/* Image - uses buildAssetUrl to prepend API base correctly */}
-                  <ProductThumb src={item.product_image} name={name} />
+                  {/* Image - clickable, navigates to product detail */}
+                  <button
+                    type="button"
+                    onClick={() => productPath && navigate(productPath)}
+                    className={`shrink-0 rounded-xl overflow-hidden transition ${
+                      productPath ? "cursor-pointer hover:opacity-80 hover:ring-2 hover:ring-emerald-400 active:scale-95" : "cursor-default"
+                    }`}
+                    title={productPath ? `View ${name}` : name}
+                  >
+                    <ProductThumb src={item.product_image} name={name} />
+                  </button>
 
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-gray-900">{name}</p>
+                    {/* Product name - clickable */}
+                    {productPath ? (
+                      <button
+                        type="button"
+                        onClick={() => navigate(productPath)}
+                        className="truncate text-sm font-semibold text-gray-900 hover:text-emerald-700 hover:underline transition text-left w-full"
+                        title={`View ${name}`}
+                      >
+                        {name}
+                      </button>
+                    ) : (
+                      <p className="truncate text-sm font-semibold text-gray-900">{name}</p>
+                    )}
                     <p className="text-[11px] text-gray-400">{parts.join(` ${DOT} `)}</p>
                   </div>
 
-                  <div className="flex flex-col items-end gap-1 shrink-0">
+                  <div className="shrink-0">
                     <p className="text-sm font-bold text-gray-800">
                       {formatRs(unitPrice * qty)}
                     </p>
-
-                    {/* Return & Refund Button for this item */}
-                    {canReturn && (
-                      <button
-                        type="button"
-                        onClick={() => onRequestReturnItem && onRequestReturnItem(order, item)}
-                        className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 hover:bg-emerald-100 transition active:scale-95"
-                        title="Request Return / Refund for this item"
-                      >
-                        Return / Refund
-                      </button>
-                    )}
                   </div>
                 </div>
               );
@@ -389,6 +408,30 @@ const OrderCard = ({ order, onCancel, onRequestReturnItem, onDownloadInvoice }) 
 
         {/* ── Action buttons ── */}
         <div className="mt-4 flex flex-wrap items-center gap-2">
+          {/* ── Reorder ── */}
+          <button
+            type="button"
+            disabled={reordering}
+            onClick={async () => {
+              if (reordering) return;
+              setReordering(true);
+              try {
+                if (onReorder) await onReorder(orderId);
+              } finally {
+                setReordering(false);
+              }
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#046a38] bg-[#046a38] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#035530] active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
+            title="Add all items from this order to your cart"
+          >
+            {reordering ? (
+              <FaSyncAlt className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <FaCartPlus className="h-3.5 w-3.5" />
+            )}
+            {reordering ? "Adding…" : "Reorder"}
+          </button>
+
           {canCancel && (
             <button
               onClick={() => onCancel(orderId)}
@@ -430,6 +473,27 @@ const OrderCard = ({ order, onCancel, onRequestReturnItem, onDownloadInvoice }) 
             )}
             {downloadingInvoice ? "Fetching..." : "Download Invoice"}
           </button>
+
+          {canReturn && (
+            <button
+              type="button"
+              onClick={() => {
+                if (onRequestReturnItem) {
+                  onRequestReturnItem(order);
+                } else {
+                  const targetOrderId = order.order_id ?? order.id ?? orderId;
+                  navigate(`/returns/request?orderId=${targetOrderId}`, {
+                    state: { order },
+                  });
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-900 transition hover:bg-amber-100 hover:border-amber-400 active:scale-95"
+              title="Request Return / Refund for this order"
+            >
+              <FaUndo className="h-3 w-3 text-amber-700" />
+              Return / Refund
+            </button>
+          )}
 
           <button
             onClick={() => navigate(`/account/track?orderId=${orderId}`)}

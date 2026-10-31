@@ -8,13 +8,17 @@ export const createOtpAuthSlice = (set, get) => ({
   otpSent: false,
   mobileNumber: null,
 
-  sendOtp: async (mobile) => {
+  sendOtp: async (mobile, name = '', referral_code = '') => {
     set({ otpLoading: true, otpError: null, otpSent: false, mobileNumber: mobile });
     try {
       const response = await fetch(buildApiUrl('api/v1/customer/send-otp'), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mobile: Number(mobile) }),
+        body: JSON.stringify({
+          mobile: Number(mobile),
+          ...(name?.trim() ? { name: name.trim() } : {}),
+          ...(referral_code?.trim() ? { referral_code: referral_code.trim() } : {}),
+        }),
       });
 
       const textResponse = await response.text();

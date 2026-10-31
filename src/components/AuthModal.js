@@ -108,7 +108,7 @@ const AuthModal = () => {
     }
     setMobileError('');
     try {
-      await sendOtp(mobile);
+      await sendOtp(mobile, name.trim(), referralCode.trim());
       toast.success(`OTP sent to +91 ${mobile}`, { duration: 5000, icon: <FaMobileAlt /> });
       setCountdown(60);
       setTimeout(() => otpRefs[0].current?.focus(), 100);
@@ -243,9 +243,9 @@ const AuthModal = () => {
                     type="text"
                     placeholder="Rahul Sharma"
                     value={name}
-                    maxLength={30}
+                    maxLength={25}
                     onChange={(e) => {
-                      setName(e.target.value.replace(/[^a-zA-Z\s]/g, '').slice(0, 30));
+                      setName(e.target.value.replace(/[^a-zA-Z\s]/g, '').slice(0, 25));
                       if (nameError) setNameError('');
                     }}
                     className={`w-full rounded-xl border-2 bg-gray-50 px-4 py-2.5 text-sm font-medium text-gray-900 outline-none transition-all placeholder:text-gray-400 focus:bg-white ${
@@ -255,9 +255,9 @@ const AuthModal = () => {
                   <div className="mt-1 flex items-center justify-between">
                     <div>{nameError && <p className="text-xs font-semibold text-red-500">{nameError}</p>}</div>
                     <p className={`text-[10px] font-medium tabular-nums ${
-                      name.length >= 30 ? 'text-red-400' : 'text-gray-400'
+                      name.length >= 25 ? 'text-red-400' : 'text-gray-400'
                     }`}>
-                      {name.length}/30
+                      {name.length}/25
                     </p>
                   </div>
                 </div>

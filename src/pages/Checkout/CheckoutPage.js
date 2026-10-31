@@ -58,6 +58,10 @@ const CheckoutPage = () => {
     mergeGuestCartOnLogin,
     selected_address_id,
     setSelectedAddressId: setStoreSelectedAddressId,
+    isInWishlist,
+    removeFromWishlist,
+    wallet,
+    fetchWallet,
   } = useStore();
 
   const activeItems = buyNowItem ? [buyNowItem] : cart;
@@ -71,10 +75,16 @@ const CheckoutPage = () => {
   const activeDeliveryFee = parseFloat(cart_meta?.delivery_fee ?? 0);
   const activeTotalAmount = parseFloat(cart_meta?.total_amount ?? 0);
 
-  const [paymentMethod, setPaymentMethod] = useState("UPI");
+  const [paymentMethod, setPaymentMethod] = useState("");
+  const [useWallet, setUseWallet] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState(null);
   const [orderError, setOrderError] = useState(null);
   const isSubmitting = useRef(false); // guard against double-submit
+
+  // Wallet balance helpers
+  const walletBalance = parseFloat(wallet?.balance ?? 0);
+  const walletDiscount = useWallet ? Math.min(walletBalance, activeTotalAmount) : 0;
+  const payableTotal = Math.max(0, activeTotalAmount - walletDiscount);
 
   // Auto-clear error banner after 5 seconds
   useEffect(() => {
@@ -86,8 +96,9 @@ const CheckoutPage = () => {
   useEffect(() => {
     if (!isAuthenticated) return;
     // Pass deliveryOption so the API returns the correct fee and total for this delivery type
-    fetchCart(null, deliveryOption);
+    fetchCart(null, deliveryOption, selectedAddressId);
     fetchUserAddresses();
+    fetchWallet();
   }, [isAuthenticated]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -126,7 +137,7 @@ const CheckoutPage = () => {
     const id = addr.address_id ?? addr.id;
     setSelectedAddressId(id);
     setStoreSelectedAddressId?.(id);
-    if (addr.pincode) fetchCart(addr.pincode, deliveryOption);
+    if (addr.pincode) fetchCart(addr.pincode, deliveryOption, id);
   };
 
   const handleDeleteAddress = async (id) => {
@@ -232,6 +243,8 @@ const CheckoutPage = () => {
           image: oi.image || oi.product_image || oi.image1 || matched?.image || matched?.product_image || matched?.image1,
           product_name: oi.product_name || oi.name || matched?.name,
           variant_name: oi.variant_name || oi.variant || matched?.variant,
+          unit_name: oi.unit_name || oi.variant_unit || oi.unit || matched?.unit_name || matched?.unit || matched?.variant_unit,
+          variant_unit: oi.variant_unit || oi.unit_name || oi.unit || matched?.variant_unit || matched?.unit_name || matched?.unit,
           original_price: oi.original_price || matched?.originalPrice,
         };
       });
@@ -240,6 +253,8 @@ const CheckoutPage = () => {
         product_id: ai.product_id ?? ai.id,
         product_name: ai.name ?? ai.product_name,
         variant_name: ai.variant ?? ai.variant_name,
+        unit_name: ai.unit_name ?? ai.unit ?? ai.variant_unit,
+        variant_unit: ai.variant_unit ?? ai.unit_name ?? ai.unit,
         quantity: ai.quantity ?? 1,
         unit_price: ai.price,
         line_total: ai.item_total || (ai.price * (ai.quantity ?? 1)),
@@ -301,6 +316,12 @@ const CheckoutPage = () => {
 
     // Set confirmed order BEFORE clearing cart to prevent empty-cart screen flash
     setConfirmedOrder(enrichedOrder);
+
+    // Remove purchased products from wishlist
+    activeItems.forEach((item) => {
+      const pid = item.product_id ?? item.id;
+      if (pid && isInWishlist(pid)) removeFromWishlist(pid);
+    });
 
     if (buyNowItem) {
       clearBuyNowItem();
@@ -398,6 +419,12 @@ const CheckoutPage = () => {
       return;
     }
 
+    if (!paymentMethod) {
+      toast.error("Please select a payment method.", { id: "checkout-no-payment" });
+      isSubmitting.current = false;
+      return;
+    }
+
     if (pincodeStatus === "checking") {
       toast("Verifying delivery availability for your pincode, please wait…", { id: "checkout-pincode-checking", icon: "⏳" });
       isSubmitting.current = false;
@@ -433,6 +460,8 @@ const CheckoutPage = () => {
         delivery_slot_id: isScheduled && selectedTimeSlotId != null ? Number(selectedTimeSlotId) : null,
         delivery_slot_name: isScheduled && selectedTimeSlot ? selectedTimeSlot : null,
         notes: notes.trim(),
+        use_wallet: useWallet && walletBalance > 0,
+        coupon_code: buyNowItem ? null : (cart_meta?.applied_coupon?.coupon_code ?? cart_meta?.applied_coupon?.code ?? null),
         buyNowItem: buyNowItem ?? null,
       });
 
@@ -565,8 +594,46 @@ const CheckoutPage = () => {
             subtotal={cart_meta?.subtotal ?? 0}
             taxAmount={cart_meta?.tax_amount ?? 0}
             deliveryFee={activeDeliveryFee}
-            totalAmount={activeTotalAmount}
+            couponDiscount={cart_meta?.discount_amount ?? 0}
+            couponCode={cart_meta?.applied_coupon?.coupon_code ?? cart_meta?.applied_coupon?.code}
+            walletDiscount={walletDiscount}
+            totalAmount={payableTotal}
           />
+
+          {/* Wallet Toggle */}
+          {walletBalance > 0 && (
+            <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-xl">👛</span>
+                  <div>
+                    <p className="text-sm font-bold text-gray-900">Use Wallet Balance</p>
+                    <p className="text-xs text-gray-500">
+                      Available: <span className="font-semibold text-[#046a38]">₹{walletBalance.toFixed(2)}</span>
+                      {useWallet && walletDiscount > 0 && (
+                        <span className="ml-2 text-[#046a38]">— ₹{walletDiscount.toFixed(2)} will be deducted</span>
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  id="wallet-toggle"
+                  type="button"
+                  onClick={() => setUseWallet((v) => !v)}
+                  aria-pressed={useWallet}
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none ${
+                    useWallet ? 'bg-[#046a38]' : 'bg-gray-300'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                      useWallet ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Optional Delivery Instructions / Notes */}
           <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -574,13 +641,17 @@ const CheckoutPage = () => {
               <label htmlFor="order-notes" className="text-xs sm:text-sm font-bold text-gray-900">
                 Delivery Instructions / Notes <span className="text-xs font-normal text-gray-400">(Optional)</span>
               </label>
+              <span className={`text-xs font-semibold ${notes.length >= 60 ? "text-red-500" : "text-gray-400"}`}>
+                {notes.length}/60
+              </span>
             </div>
             <textarea
               id="order-notes"
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              onChange={(e) => setNotes(e.target.value.slice(0, 60))}
               placeholder="e.g. Please leave package at front door, ring bell, etc."
               rows={2}
+              maxLength={60}
               className="w-full rounded-lg border border-gray-300 p-2.5 text-xs text-gray-700 focus:border-[#046a38] focus:outline-none focus:ring-1 focus:ring-[#046a38]"
             />
           </div>
@@ -592,7 +663,7 @@ const CheckoutPage = () => {
         </div>
 
         <CheckoutStickyFooter
-          grandTotal={activeTotalAmount}
+          grandTotal={payableTotal}
           placeOrderLoading={place_order_loading}
           onPlaceOrder={handlePlaceOrder}
         />

@@ -144,11 +144,7 @@ const OrderConfirmedItems = ({ items = [], order = null, onViewDetails }) => {
                   : "bg-blue-50 text-blue-800 border-blue-200"
               }`}
             >
-              {rawDeliveryType === "SCHEDULED"
-                ? "Scheduled Delivery"
-                : rawDeliveryType === "EXPRESS"
-                ? "Express Delivery"
-                : "Standard Delivery"}
+              {rawDeliveryType}
             </span>
             {slotText && (
               <span className="font-semibold text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200 text-[10px]">
@@ -187,17 +183,50 @@ const OrderConfirmedItems = ({ items = [], order = null, onViewDetails }) => {
               matchedProduct?.name ||
               "Product";
 
-            const variant = (
-              item.variant_name ||
-              item.variant ||
-              item.unit_name ||
-              item.unit ||
-              item.product?.variant_name ||
-              item.product?.unit_name ||
-              matchedProduct?.unit_name ||
-              matchedProduct?.unit ||
-              ""
-            ).trim();
+            // Build variant label: combine variant_name (e.g. "500") + unit_name (e.g. "gm") → "500 gm"
+            const resolveVariant = () => {
+              const uName = (
+                item.unit_name ||
+                item.variant_unit ||
+                item.unit ||
+                item.product?.unit_name ||
+                item.product?.unit ||
+                matchedProduct?.unit_name ||
+                matchedProduct?.unit ||
+                matchedCartItem?.unit_name ||
+                matchedCartItem?.unit ||
+                (matchedProduct?.variants && matchedProduct.variants[0]
+                  ? (matchedProduct.variants[0].unit_name || matchedProduct.variants[0].unit || '')
+                  : '') ||
+                ''
+              ).toString().trim();
+
+              const rawV = (
+                typeof item.variant === 'string'
+                  ? item.variant
+                  : typeof item.variant === 'number'
+                  ? String(item.variant)
+                  : item.variant_name ||
+                    item.variant?.variant_name ||
+                    item.variant?.name ||
+                    item.product?.variant_name ||
+                    matchedProduct?.variant_name ||
+                    matchedCartItem?.variant_name ||
+                    matchedCartItem?.variant ||
+                    ''
+              ).toString().trim();
+
+              if (!rawV && !uName) return '';
+              if (rawV && !uName) return rawV;
+              if (!rawV && uName) return uName;
+
+              // If rawV already contains letters/unit (e.g. "500 gm", "1 kg")
+              if (/[a-zA-Z]/.test(rawV)) return rawV;
+
+              // Otherwise rawV is numeric (e.g. "500", "1") -> append unit: "500 gm"
+              return `${rawV} ${uName}`.trim();
+            };
+            const variant = resolveVariant();
 
             const qty = Math.max(1, parseInt(item.quantity ?? item.qty ?? 1, 10));
 

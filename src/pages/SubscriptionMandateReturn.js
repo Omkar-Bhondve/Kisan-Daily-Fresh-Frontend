@@ -13,9 +13,17 @@ import { FaSpinner } from "react-icons/fa";
 const SubscriptionMandateReturn = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { verifySubscriptionStatus, fetchSubscriptionDetail } = useStore();
+  const {
+    syncSubscriptionStatus,
+    verifySubscriptionStatus,
+    fetchSubscriptionDetail,
+  } = useStore();
 
-  const subId = searchParams.get("sub_id");
+  const subId =
+    searchParams.get("sub_id") ||
+    searchParams.get("subscription_id") ||
+    searchParams.get("subscriptionId") ||
+    window.sessionStorage.getItem("pending_subscription_mandate_id");
   const [status, setStatus] = useState("checking"); // checking | active | pending | failed
   const [subscription, setSubscription] = useState(null);
 
@@ -27,8 +35,16 @@ const SubscriptionMandateReturn = () => {
 
     const verify = async () => {
       try {
+        // Ask the backend to refresh the mandate state from Cashfree first.
+        // Keep the existing GET polling as a fallback while provider status settles.
+        try {
+          await syncSubscriptionStatus(subId);
+        } catch {
+          // Continue with detail polling if the sync request is temporarily unavailable.
+        }
         const resolvedStatus = await verifySubscriptionStatus(subId);
         const sub = await fetchSubscriptionDetail(subId);
+        window.sessionStorage.removeItem("pending_subscription_mandate_id");
         setSubscription(sub);
         setStatus(
           resolvedStatus === "active"
@@ -43,7 +59,13 @@ const SubscriptionMandateReturn = () => {
     };
 
     verify();
-  }, [subId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [
+    subId,
+    navigate,
+    syncSubscriptionStatus,
+    verifySubscriptionStatus,
+    fetchSubscriptionDetail,
+  ]);
 
   /* ── Checking ── */
   if (status === "checking") {

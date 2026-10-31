@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import useStore from "../../../store/useStore";
 import AddOutlinedIcon from "@mui/icons-material/AddOutlined";
@@ -12,91 +12,48 @@ import RefreshOutlinedIcon from "@mui/icons-material/RefreshOutlined";
 import { FaSpinner } from "react-icons/fa";
 import { openCashfreeSubscription } from "../../../utils/cashfree";
 
-import {
-  STATUS_TABS,
-  mapFrequencies,
-  mapDeliverySlots,
-  mapPaymentMethods,
-} from "./subscriptions/subscriptionUtils";
-import StartSubscriptionModal from "./subscriptions/StartSubscriptionModal";
-import PauseModal from "./subscriptions/PauseModal";
+import { STATUS_TABS } from "./subscriptions/subscriptionUtils";
 import ResumeModal from "./subscriptions/ResumeModal";
-import EditSubscriptionModal from "./subscriptions/EditSubscriptionModal";
-import DetailModal from "./subscriptions/DetailModal";
 import SubscriptionCard from "./subscriptions/SubscriptionCard";
 import ProductShowcaseCard from "./subscriptions/ProductShowcaseCard";
 
 const SubscriptionsSection = () => {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [status, setStatus] = useState("");
-  const [startOpen, setStartOpen] = useState(false);
-  const [pauseTarget, setPauseTarget] = useState(null);
   const [resumeTarget, setResumeTarget] = useState(null);
-  const [editTarget, setEditTarget] = useState(null);
-  const [detailOpen, setDetailOpen] = useState(false);
-  const [modalProductId, setModalProductId] = useState("");
-  const [modalVariantId, setModalVariantId] = useState("");
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
 
   const {
-    subscription_config,
     subscription_config_loading,
     subscription_products,
-    subscription_products_loading,
     subscriptions,
     subscriptions_loading,
     subscriptions_error,
-    subscription_detail,
-    subscription_detail_loading,
-    subscription_deliveries,
-    subscription_deliveries_loading,
     subscription_action_loading,
     fetchSubscriptionConfig,
     fetchSubscriptions,
-    createSubscription,
-    getSubscriptionMandateLink,
-    fetchSubscriptionDetail,
-    pauseSubscription,
+    getSubscriptionMandateCheckout,
     resumeSubscription,
-    changeSubscriptionQuantity,
-    changeSubscriptionPlan,
-    fetchSubscriptionDeliveries,
     cancelSubscription,
-    user_addresses,
-    fetchUserAddresses,
   } = useStore();
-
-  const configFrequencies = useMemo(
-    () => mapFrequencies(subscription_config?.frequencies || []),
-    [subscription_config],
-  );
-  const configDeliverySlots = useMemo(
-    () => mapDeliverySlots(subscription_config?.delivery_slots || []),
-    [subscription_config],
-  );
-  const configPaymentMethods = useMemo(
-    () => mapPaymentMethods(subscription_config?.payment_methods || []),
-    [subscription_config],
-  );
-
-  const initialProductId = modalProductId || searchParams.get("productId") || "";
-  const initialVariantId = modalVariantId || searchParams.get("variantId") || "";
 
   useEffect(() => {
     fetchSubscriptionConfig();
-    fetchUserAddresses();
-  }, [fetchSubscriptionConfig, fetchUserAddresses]);
+  }, [fetchSubscriptionConfig]);
 
   useEffect(() => {
     fetchSubscriptions(status);
   }, [fetchSubscriptions, status]);
 
   useEffect(() => {
-    if (initialProductId) {
-      setStartOpen(true);
+    const productId = searchParams.get("productId");
+    const variantId = searchParams.get("variantId");
+    if (productId) {
+      navigate(`/subscription/start?productId=${encodeURIComponent(productId)}${variantId ? `&variantId=${encodeURIComponent(variantId)}` : ""}`, { replace: true });
     }
-  }, [initialProductId]);
+  }, [navigate, searchParams]);
 
   const refreshCurrentTab = () => fetchSubscriptions(status);
 
@@ -113,48 +70,10 @@ const SubscriptionsSection = () => {
   };
 
   const handleSubscribeFromShowcase = (productId, variantId) => {
-    setModalProductId(String(productId || ""));
-    setModalVariantId(String(variantId || ""));
-    setStartOpen(true);
-  };
-
-  const handleCreate = async (form) => {
-    try {
-      const { subscription, raw } = await createSubscription(form);
-
-      if (form.payment_method === "upi_autopay") {
-        const paymentLink = await getSubscriptionMandateLink({
-          ...raw,
-          subscription_id: subscription.subscription_id,
-        });
-        setStartOpen(false);
-        setSearchParams({});
-        setModalProductId("");
-        setModalVariantId("");
-        openCashfreeSubscription({ paymentLink });
-        return;
-      }
-
-      toast.success("Subscription activated successfully");
-      setStartOpen(false);
-      setSearchParams({});
-      await refreshCurrentTab();
-      await fetchSubscriptionDetail(subscription.subscription_id);
-      setDetailOpen(true);
-    } catch (error) {
-      toast.error(error.message || "Failed to activate subscription");
-    }
-  };
-
-  const handlePause = async (form) => {
-    try {
-      await pauseSubscription(pauseTarget.subscription_id, form);
-      toast.success("Subscription paused successfully");
-      setPauseTarget(null);
-      await refreshCurrentTab();
-    } catch (error) {
-      toast.error(error.message || "Failed to pause subscription");
-    }
+    const query = new URLSearchParams();
+    if (productId) query.set("productId", productId);
+    if (variantId) query.set("variantId", variantId);
+    navigate(`/subscription/start${query.size ? `?${query.toString()}` : ""}`);
   };
 
   const handleResume = async (resumeDate) => {
@@ -168,40 +87,10 @@ const SubscriptionsSection = () => {
     }
   };
 
-  const handleEdit = async (form) => {
-    const id = editTarget.subscription_id;
-    try {
-      await changeSubscriptionQuantity(id, {
-        quantity: form.quantity,
-        quantity_unit: form.quantity_unit,
-      });
-      await changeSubscriptionPlan(id, {
-        frequency: form.frequency,
-        plan_type: form.plan_type,
-        delivery_slot: form.delivery_slot,
-      });
-      toast.success("Subscription updated successfully");
-      setEditTarget(null);
-      await refreshCurrentTab();
-    } catch (error) {
-      toast.error(error.message || "Failed to update subscription");
-      await refreshCurrentTab();
-    }
-  };
-
-  const handleDetail = async (subscription) => {
-    try {
-      setDetailOpen(true);
-      await fetchSubscriptionDetail(subscription.subscription_id);
-    } catch (error) {
-      toast.error(error.message || "Failed to load subscription detail");
-    }
-  };
-
   const handleSetupAutopay = async (subscription) => {
     try {
-      const paymentLink = await getSubscriptionMandateLink(subscription);
-      openCashfreeSubscription({ paymentLink });
+      const mandateCheckout = getSubscriptionMandateCheckout(subscription);
+      await openCashfreeSubscription(mandateCheckout);
     } catch (error) {
       toast.error(error.message || "Failed to start UPI AutoPay setup");
     }
@@ -217,13 +106,6 @@ const SubscriptionsSection = () => {
       await cancelSubscription(subscription.subscription_id);
       toast.success("Subscription cancelled");
       await refreshCurrentTab();
-      if (
-        detailOpen &&
-        String(subscription_detail?.subscription_id) ===
-          String(subscription.subscription_id)
-      ) {
-        setDetailOpen(false);
-      }
     } catch (error) {
       toast.error(error.message || "Failed to cancel subscription");
     }
@@ -259,7 +141,7 @@ const SubscriptionsSection = () => {
           </button>
           <button
             type="button"
-            onClick={() => setStartOpen(true)}
+            onClick={() => navigate("/subscription/start")}
             className="flex items-center justify-center gap-1.5 rounded-xl bg-primary-600 px-3 py-2.5 text-xs font-extrabold text-white shadow-md shadow-primary-600/20 transition hover:bg-primary-700 sm:gap-2 sm:px-4 sm:text-sm"
           >
             <AddOutlinedIcon style={{ fontSize: 17 }} />
@@ -301,7 +183,7 @@ const SubscriptionsSection = () => {
 
       {/* Mobile: bottom-sheet filter panel */}
       {filterSheetOpen && (
-        <div className="fixed inset-0 z-50 sm:hidden" style={{ isolation: "isolate" }}>
+        <div className="fixed inset-0 z-[80] sm:hidden" style={{ isolation: "isolate" }}>
           {/* Backdrop */}
           <div
             className="absolute inset-0 bg-black/40 backdrop-blur-sm"
@@ -405,7 +287,7 @@ const SubscriptionsSection = () => {
           </p>
           <button
             type="button"
-            onClick={() => setStartOpen(true)}
+            onClick={() => navigate("/subscription/start")}
             className="mt-5 rounded-xl bg-primary-600 px-5 py-3 text-sm font-extrabold text-white hover:bg-primary-700"
           >
             Start Subscription
@@ -419,10 +301,10 @@ const SubscriptionsSection = () => {
             <SubscriptionCard
               key={subscription.subscription_id}
               subscription={subscription}
-              onDetail={handleDetail}
-              onPause={setPauseTarget}
+              onDetail={(item) => navigate(`/account/subscriptions/${item.subscription_id}/view`)}
+              onPause={(item) => navigate(`/account/subscriptions/${item.subscription_id}/pause`)}
               onResume={setResumeTarget}
-              onEdit={setEditTarget}
+              onEdit={(item) => navigate(`/account/subscriptions/${item.subscription_id}/edit`)}
               onCancel={handleCancel}
               onSetupAutopay={handleSetupAutopay}
               actionLoading={subscription_action_loading}
@@ -495,39 +377,6 @@ const SubscriptionsSection = () => {
         </div>
       </div>
 
-      {startOpen && (
-        <StartSubscriptionModal
-          products={subscription_products}
-          addresses={user_addresses}
-          frequencies={configFrequencies}
-          deliverySlots={configDeliverySlots}
-          paymentMethods={configPaymentMethods}
-          initialProductId={initialProductId}
-          initialVariantId={initialVariantId}
-          loading={
-            subscription_action_loading ||
-            subscription_products_loading ||
-            subscription_config_loading
-          }
-          onSubmit={handleCreate}
-          onClose={() => {
-            setStartOpen(false);
-            setSearchParams({});
-            setModalProductId("");
-            setModalVariantId("");
-          }}
-        />
-      )}
-
-      {pauseTarget && (
-        <PauseModal
-          subscription={pauseTarget}
-          loading={subscription_action_loading}
-          onSubmit={handlePause}
-          onClose={() => setPauseTarget(null)}
-        />
-      )}
-
       {resumeTarget && (
         <ResumeModal
           subscription={resumeTarget}
@@ -537,25 +386,6 @@ const SubscriptionsSection = () => {
         />
       )}
 
-      {editTarget && (
-        <EditSubscriptionModal
-          subscription={editTarget}
-          loading={subscription_action_loading}
-          onSubmit={handleEdit}
-          onClose={() => setEditTarget(null)}
-        />
-      )}
-
-      {detailOpen && (
-        <DetailModal
-          detail={subscription_detail}
-          deliveries={subscription_deliveries}
-          detailLoading={subscription_detail_loading}
-          deliveriesLoading={subscription_deliveries_loading}
-          onLoadDeliveries={fetchSubscriptionDeliveries}
-          onClose={() => setDetailOpen(false)}
-        />
-      )}
     </div>
   );
 };

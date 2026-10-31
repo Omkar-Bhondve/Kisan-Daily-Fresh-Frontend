@@ -5,8 +5,14 @@ import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import { buildAssetUrl } from "../../utils/api";
 import useStore from "../../store/useStore";
 import {
+  getBankTransferValidationError,
+  MAX_BANK_ACCOUNT_NUMBER_LENGTH,
+  MAX_BANK_ACCOUNT_HOLDER_LENGTH,
+  MAX_BANK_IFSC_CODE_LENGTH,
+  MAX_BANK_NAME_LENGTH,
   RETURN_REASON_CODES,
   RETURN_TYPE_OPTIONS,
+  REFUND_PREFERENCE_OPTIONS,
 } from "../../store/slices/returnsSlice";
 
 const REASON_KEYS = Object.keys(RETURN_REASON_CODES);
@@ -25,13 +31,24 @@ const ReturnRefundModal = ({ order, onClose, onSuccess }) => {
   const returns_error       = useStore((s) => s.returns_error);
   const clearReturnsError   = useStore((s) => s.clearReturnsError);
 
-  const [returnType, setReturnType]         = useState("REFUND");
-  const [selectedReasons, setSelectedReasons] = useState([]);
-  const [notes, setNotes]                   = useState("");
-  const [images, setImages]                 = useState([]);
-  const [previewUrls, setPreviewUrls]       = useState([]);
-  const [submitted, setSubmitted]           = useState(false);
-  const [localError, setLocalError]         = useState("");
+  const [returnType, setReturnType]           = useState("RETURN");
+  const [selectedReasons, setSelectedReasons]   = useState([]);
+  const [selectedItems, setSelectedItems]       = useState({});
+  const [itemQuantities, setItemQuantities]     = useState({});
+  const [itemRemarks, setItemRemarks]           = useState({});
+  const [notes, setNotes]                       = useState("");
+  const [images, setImages]                     = useState([]);
+  const [previewUrls, setPreviewUrls]           = useState([]);
+  const [submitted, setSubmitted]               = useState(false);
+  const [localError, setLocalError]             = useState("");
+
+  // ── Refund preference state ─────────────────────────────────────────────────
+  const [refundPreference, setRefundPreference] = useState("WALLET");
+  const [bankAccountNumber, setBankAccountNumber] = useState("");
+  const [bankIfscCode, setBankIfscCode]         = useState("");
+  const [bankAccountHolder, setBankAccountHolder] = useState("");
+  const [bankName, setBankName]                 = useState("");
+  const [upiId, setUpiId]                       = useState("");
 
   const fileInputRef = useRef(null);
   const backdropRef  = useRef(null);
@@ -57,7 +74,13 @@ const ReturnRefundModal = ({ order, onClose, onSuccess }) => {
   const orderId     = order.order_id ?? order.id;
   const orderNumber = order.order_number ?? ("#" + orderId);
   const items       = order.items ?? [];
-  const total       = parseFloat(order.total ?? order.total_amount ?? 0);
+  const estimatedRefund = items.reduce((sum, item) => {
+    const itemId = item.order_item_id ?? item.id;
+    const key = itemId == null ? "" : String(itemId);
+    if (!selectedItems[key]) return sum;
+    const unitPrice = parseFloat(item.price ?? item.unit_price ?? item.selling_price ?? 0) || 0;
+    return sum + unitPrice * Number(itemQuantities[key] ?? 1);
+  }, 0);
 
   const toggleReason = (code) => {
     setSelectedReasons((prev) =>
@@ -86,22 +109,55 @@ const ReturnRefundModal = ({ order, onClose, onSuccess }) => {
       setLocalError("Please select at least one reason for return.");
       return;
     }
-    const itemsPayload =
-      items.length > 0
-        ? items.map((item) => ({
-            order_item_id: item.id ?? item.order_item_id,
-            quantity:      item.quantity ?? 1,
-          }))
-        : [{ order_item_id: orderId, quantity: 1 }];
+    const itemsPayload = items
+      .filter((item) => {
+        const itemId = item.order_item_id ?? item.id;
+        return itemId != null && selectedItems[String(itemId)];
+      })
+      .map((item) => {
+        const itemId = item.order_item_id ?? item.id;
+        const key = String(itemId);
+        return {
+          order_item_id: itemId,
+          quantity: Number(itemQuantities[key] ?? 1),
+          remark: (itemRemarks[key] ?? "").trim(),
+        };
+      });
+    if (itemsPayload.length === 0) {
+      setLocalError("Select at least one product to return.");
+      return;
+    }
+
+    // Validate refund-method-specific fields
+    if (refundPreference === "BANK_TRANSFER") {
+      const bankValidationError = getBankTransferValidationError({
+        bank_account_number: bankAccountNumber,
+        bank_ifsc_code: bankIfscCode,
+        bank_account_holder: bankAccountHolder,
+        bank_name: bankName,
+      });
+      if (bankValidationError) {
+        setLocalError(bankValidationError);
+        return;
+      }
+    } else if (refundPreference === "UPI") {
+      if (!upiId.trim()) { setLocalError("Please enter your UPI ID."); return; }
+    }
 
     try {
       const returnData = await createReturnRequest({
-        order_id:     orderId,
-        items:        itemsPayload,
-        return_type:  returnType,
-        reason_codes: selectedReasons,
+        order_id:        orderId,
+        items:           itemsPayload,
+        return_type:     returnType,
+        reason_codes:    selectedReasons,
         notes,
         images,
+        refund_preference:    refundPreference,
+        bank_account_number:  bankAccountNumber.trim() || undefined,
+        bank_ifsc_code:       bankIfscCode.trim().toUpperCase() || undefined,
+        bank_account_holder:  bankAccountHolder.trim() || undefined,
+        bank_name:            bankName.trim() || undefined,
+        upi_id:               upiId.trim() || undefined,
       });
       setSubmitted(true);
       if (onSuccess) onSuccess(returnData);
@@ -114,7 +170,7 @@ const ReturnRefundModal = ({ order, onClose, onSuccess }) => {
   if (submitted) {
     return (
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm px-4"
+        className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 backdrop-blur-sm px-4"
         onClick={onClose}
       >
         <div
@@ -148,7 +204,7 @@ const ReturnRefundModal = ({ order, onClose, onSuccess }) => {
   return (
     <div
       ref={backdropRef}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm px-0 sm:px-4"
+      className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm px-0 sm:px-4"
       onClick={(e) => { if (e.target === backdropRef.current) onClose(); }}
     >
       <div
@@ -176,22 +232,32 @@ const ReturnRefundModal = ({ order, onClose, onSuccess }) => {
           {items.length > 0 && (
             <section>
               <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-3">
-                Items in this Order
+                Select Products to Return
               </p>
+              <p className="mb-3 text-xs text-gray-500">Choose one or more products, then set a quantity and optional remark for each.</p>
               <div className="space-y-2">
                 {items.map((item, idx) => {
-                  const itemId    = item.id ?? item.order_item_id ?? item.product_id ?? idx;
+                  const orderItemId = item.order_item_id ?? item.id;
+                  const itemId    = orderItemId ?? `unavailable-${idx}`;
+                  const itemKey   = String(itemId);
+                  const isSelected = Boolean(selectedItems[itemKey]);
                   const itemName  = item.name ?? item.product_name ?? item.product?.name ?? "Product";
                   const rawImg    = item.image ?? item.product_image ?? item.product?.image ?? item.thumbnail ?? null;
                   const itemImg   = buildAssetUrl(rawImg);
-                  const itemQty   = item.quantity ?? 1;
+                  const itemQty   = Math.max(1, parseInt(item.quantity ?? item.qty ?? 1, 10) || 1);
                   const itemPrice = parseFloat(item.price ?? item.unit_price ?? item.selling_price ?? 0);
 
                   return (
-                    <div
-                      key={itemId + "-" + idx}
-                      className="flex items-center gap-3 rounded-2xl border border-gray-100 bg-gray-50 p-3"
-                    >
+                    <div key={itemId + "-" + idx}>
+                    <div className={`flex items-center gap-3 rounded-2xl border p-3 ${isSelected ? "border-primary-200 bg-primary-50/50" : "border-gray-100 bg-gray-50"}`}>
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        disabled={orderItemId == null}
+                        onChange={() => setSelectedItems((prev) => ({ ...prev, [itemKey]: !prev[itemKey] }))}
+                        aria-label={`Return ${itemName}`}
+                        className="h-4 w-4 shrink-0 accent-primary-600 disabled:opacity-40"
+                      />
                       {/* Product image */}
                       <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-white border border-gray-100 overflow-hidden">
                         {itemImg ? (
@@ -223,6 +289,33 @@ const ReturnRefundModal = ({ order, onClose, onSuccess }) => {
                       <p className="shrink-0 font-bold text-sm text-gray-700">
                         &#8377;{(itemPrice * itemQty).toFixed(2)}
                       </p>
+                    </div>
+                    {isSelected && (
+                      <div className="ml-7 mt-2 grid gap-2 sm:grid-cols-[140px_1fr]">
+                        <label className="text-[11px] font-semibold text-gray-500">
+                          Return quantity
+                          <select
+                            value={itemQuantities[itemKey] ?? 1}
+                            onChange={(e) => setItemQuantities((prev) => ({ ...prev, [itemKey]: Number(e.target.value) }))}
+                            className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-xs text-gray-700"
+                          >
+                            {Array.from({ length: itemQty }, (_, quantityIndex) => quantityIndex + 1).map((quantity) => (
+                              <option key={quantity} value={quantity}>{quantity}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="text-[11px] font-semibold text-gray-500">
+                          Product remark (optional)
+                          <input
+                            value={itemRemarks[itemKey] ?? ""}
+                            onChange={(e) => setItemRemarks((prev) => ({ ...prev, [itemKey]: e.target.value }))}
+                            maxLength={300}
+                            placeholder="Describe the issue with this product"
+                            className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-xs text-gray-700"
+                          />
+                        </label>
+                      </div>
+                    )}
                     </div>
                   );
                 })}
@@ -320,6 +413,101 @@ const ReturnRefundModal = ({ order, onClose, onSuccess }) => {
             />
           </section>
 
+          {/* ── Refund Preference ── */}
+          <section>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-3">
+              Refund Method <span className="ml-1 font-normal normal-case text-red-400">*</span>
+            </p>
+            <div className="space-y-2">
+              {REFUND_PREFERENCE_OPTIONS.map((opt) => (
+                <label
+                  key={opt.value}
+                  className={[
+                    "flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 transition-all",
+                    refundPreference === opt.value
+                      ? "border-primary-400 bg-primary-50 shadow-sm"
+                      : "border-gray-100 bg-gray-50 hover:border-gray-200",
+                  ].join(" ")}
+                >
+                  <input
+                    type="radio"
+                    name="refund_preference"
+                    value={opt.value}
+                    checked={refundPreference === opt.value}
+                    onChange={() => setRefundPreference(opt.value)}
+                    className="accent-primary-600 h-4 w-4 mt-0.5"
+                  />
+                  <div>
+                    <span
+                      className={[
+                        "text-sm font-semibold block",
+                        refundPreference === opt.value ? "text-primary-700" : "text-gray-700",
+                      ].join(" ")}
+                    >
+                      {opt.label}
+                    </span>
+                    <span className="text-[11px] text-gray-400">{opt.description}</span>
+                  </div>
+                </label>
+              ))}
+            </div>
+
+            {/* Bank Transfer Fields */}
+            {refundPreference === "BANK_TRANSFER" && (
+              <div className="mt-3 space-y-2 rounded-2xl border border-gray-200 bg-gray-50 p-4">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-2">Bank Account Details</p>
+                <input
+                  type="text"
+                  placeholder="Account Number *"
+                  value={bankAccountNumber}
+                  onChange={(e) => setBankAccountNumber(e.target.value.replace(/\D/g, ""))}
+                  maxLength={MAX_BANK_ACCOUNT_NUMBER_LENGTH}
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-800 placeholder-gray-400 focus:border-primary-400 focus:outline-none"
+                />
+                <input
+                  type="text"
+                  placeholder="IFSC Code *"
+                  value={bankIfscCode}
+                  onChange={(e) => setBankIfscCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+                  maxLength={MAX_BANK_IFSC_CODE_LENGTH}
+                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-800 placeholder-gray-400 focus:border-primary-400 focus:outline-none uppercase"
+                />
+                <input
+                  type="text"
+                  placeholder="Account Holder Name *"
+                  value={bankAccountHolder}
+                  onChange={(e) => setBankAccountHolder(e.target.value)}
+                  maxLength={MAX_BANK_ACCOUNT_HOLDER_LENGTH}
+                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-800 placeholder-gray-400 focus:border-primary-400 focus:outline-none"
+                />
+                <input
+                  type="text"
+                  placeholder="Bank Name (optional)"
+                  value={bankName}
+                  onChange={(e) => setBankName(e.target.value)}
+                  maxLength={MAX_BANK_NAME_LENGTH}
+                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-800 placeholder-gray-400 focus:border-primary-400 focus:outline-none"
+                />
+              </div>
+            )}
+
+            {/* UPI Field */}
+            {refundPreference === "UPI" && (
+              <div className="mt-3 rounded-2xl border border-gray-200 bg-gray-50 p-4">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-2">UPI Details</p>
+                <input
+                  type="text"
+                  placeholder="UPI ID (e.g. name@bank) *"
+                  value={upiId}
+                  onChange={(e) => setUpiId(e.target.value)}
+                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-800 placeholder-gray-400 focus:border-primary-400 focus:outline-none"
+                />
+              </div>
+            )}
+          </section>
+
           {/* ── Photo Upload ── */}
           <section>
             <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-3">
@@ -380,7 +568,7 @@ const ReturnRefundModal = ({ order, onClose, onSuccess }) => {
                 </p>
               </div>
               <p className="text-2xl font-extrabold text-primary-700">
-                &#8377;{total.toFixed(2)}
+                &#8377;{estimatedRefund.toFixed(2)}
               </p>
             </div>
           </div>

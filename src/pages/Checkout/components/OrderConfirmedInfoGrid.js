@@ -70,35 +70,16 @@ const OrderConfirmedInfoGrid = ({ order, onDownloadInvoice, onChatSupport }) => 
   const getDeliveryConfig = (type) => {
     switch (type) {
       case "EXPRESS":
-        return {
-          title: matchedOpt?.title || matchedOpt?.name || "Express Delivery (30 Min)",
-          Icon: FaMotorcycle,
-          colorClass: "text-amber-600",
-          badge: matchedOpt?.badge || "⚡ 30 Mins",
-          badgeClass: "bg-amber-50 text-amber-700 border-amber-200",
-        };
+        return { Icon: FaMotorcycle, colorClass: "text-amber-600" };
       case "SCHEDULED":
-        return {
-          title: matchedOpt?.title || matchedOpt?.name || "Scheduled Delivery",
-          Icon: FaCalendarAlt,
-          colorClass: "text-[#046a38]",
-          badge: "",
-          badgeClass: "bg-emerald-50 text-[#046a38] border-emerald-200",
-        };
-      case "STANDARD":
+        return { Icon: FaCalendarAlt, colorClass: "text-[#046a38]" };
       default:
-        return {
-          title: matchedOpt?.title || matchedOpt?.name || "Standard Delivery",
-          Icon: FaTruck,
-          colorClass: "text-blue-600",
-          badge: matchedOpt?.badge || "📦 Standard",
-          badgeClass: "bg-blue-50 text-blue-700 border-blue-200",
-        };
+        return { Icon: FaTruck, colorClass: "text-blue-600" };
     }
   };
 
-  const { title: deliveryTitle, Icon: DeliveryIcon, colorClass } =
-    getDeliveryConfig(rawDeliveryType);
+  const deliveryTitle = matchedOpt?.title || matchedOpt?.name || rawDeliveryType;
+  const { Icon: DeliveryIcon, colorClass } = getDeliveryConfig(rawDeliveryType);
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">

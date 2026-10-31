@@ -1,5 +1,6 @@
 import { buildApiUrl, buildAssetUrl } from '../../utils/api';
 import { getCookie } from '../../utils/cookies';
+import { getActivePincode } from '../../utils/location';
 
 const normalizeSearchResult = (product) => ({
   ...product,
@@ -79,8 +80,15 @@ export const createSearchSlice = (set, get) => ({
 
     set({ searchLoading: true, searchError: null });
     try {
+      const pin = getActivePincode(get());
+      const params = new URLSearchParams({
+        q: query,
+        limit: String(limit),
+      });
+      if (pin) params.set('pincode', pin);
+
       const res = await fetch(
-        buildApiUrl(`api/v1/customer/products/search?q=${encodeURIComponent(query)}&limit=${limit}`),
+        buildApiUrl(`api/v1/customer/products/search?${params.toString()}`),
         { headers: { 'Content-Type': 'application/json' } },
       );
       const json = await res.json();

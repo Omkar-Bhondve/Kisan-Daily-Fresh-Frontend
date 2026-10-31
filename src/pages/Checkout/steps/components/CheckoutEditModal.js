@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { FaTimes, FaMapMarkerAlt, FaCheck, FaSpinner } from "react-icons/fa";
 import useBodyScrollLock from "../../../../utils/useBodyScrollLock";
 import usePincodeCheck from "../../../../utils/usePincodeCheck";
+import usePincodeLocation from "../../../../utils/usePincodeLocation";
 import {
   ADDR_REQUIRED,
   MAX_ADDRESS_LENGTH,
@@ -34,9 +35,14 @@ const CheckoutEditModal = ({ address, loading, onSubmit, onCancel }) => {
   );
 
   // Dynamic pincode serviceability check
-  const { status: pincodeStatus, data: pincodeData } = usePincodeCheck(
-    form.pincode
-  );
+  const { status: pincodeStatus, data: pincodeData, checkedPincode } = usePincodeCheck(form.pincode);
+  const pincodeLocation = usePincodeLocation(form.pincode);
+  const locationMatchesPincode = pincodeLocation?.pincode === String(form.pincode || '').trim();
+  const backendResultMatchesPincode = checkedPincode === String(form.pincode || '').trim();
+  const pincodeCity = (pincodeStatus === 'serviceable' && backendResultMatchesPincode && (pincodeData?.city_name || pincodeData?.city)) ||
+    (locationMatchesPincode ? pincodeLocation.city : '');
+  const pincodeState = (pincodeStatus === 'serviceable' && backendResultMatchesPincode && (pincodeData?.state || pincodeData?.state_name)) ||
+    (locationMatchesPincode ? pincodeLocation.state : '');
 
   // Close on Escape key
   useEffect(() => {
@@ -49,21 +55,25 @@ const CheckoutEditModal = ({ address, loading, onSubmit, onCancel }) => {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [loading, onCancel]);
 
-  // Auto-fill city & state from API if available and not yet manually edited
+  // Prefer location details returned with a successful backend serviceability check.
   useEffect(() => {
     if (
-      pincodeData?.city_name &&
-      pincodeData?.state &&
-      !touched.city &&
-      !touched.state
+      (pincodeCity && (!touched.city || !form.city?.trim())) ||
+      (pincodeState && (!touched.state || !form.state?.trim()))
     ) {
       setForm((prev) => ({
         ...prev,
-        city: pincodeData.city_name,
-        state: pincodeData.state,
+        ...((pincodeCity && (!touched.city || !prev.city?.trim())) ? { city: pincodeCity } : {}),
+        ...((pincodeState && (!touched.state || !prev.state?.trim())) ? { state: pincodeState } : {}),
       }));
     }
-  }, [pincodeData, touched.city, touched.state]);
+  }, [pincodeCity, pincodeState, touched.city, touched.state, form.city, form.state]);
+
+  useEffect(() => {
+    if (!/^\d{6}$/.test(String(form.pincode || '').trim())) {
+      setForm((prev) => prev.city || prev.state ? { ...prev, city: '', state: '' } : prev);
+    }
+  }, [form.pincode]);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -76,7 +86,11 @@ const CheckoutEditModal = ({ address, loading, onSubmit, onCancel }) => {
     else if (name === "address") clean = value.slice(0, MAX_ADDRESS_LENGTH);
 
     const final = type === "checkbox" ? checked : clean;
-    setForm((p) => ({ ...p, [name]: final }));
+    setForm((p) => name === 'pincode' && clean.length !== 6
+      ? { ...p, pincode: final, city: '', state: '' }
+      : { ...p, [name]: final });
+    if (name === "city" || name === "state")
+      setTouched((p) => ({ ...p, [name]: true }));
 
     if (touched[name]) {
       setErrors((p) => ({ ...p, [name]: validateAddr(name, final) }));

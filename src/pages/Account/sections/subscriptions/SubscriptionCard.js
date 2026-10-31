@@ -6,8 +6,19 @@ import PauseCircleOutlineOutlinedIcon from "@mui/icons-material/PauseCircleOutli
 import PlayCircleOutlineOutlinedIcon from "@mui/icons-material/PlayCircleOutlineOutlined";
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import PaymentsOutlinedIcon from "@mui/icons-material/PaymentsOutlined";
+import LocationOnOutlinedIcon from "@mui/icons-material/LocationOnOutlined";
 import StatusPill from "./StatusPill";
-import { PLAN_TYPES, formatDate, price, labelFrom } from "./subscriptionUtils";
+import {
+  PLAN_TYPES,
+  formatDate,
+  price,
+  labelFrom,
+  formatVariantSize,
+  formatMeasure,
+  formatSubscriptionFrequency,
+  formatSubscriptionPayment,
+  formatDeliverySlot,
+} from "./subscriptionUtils";
 
 const SubscriptionCard = ({
   subscription,
@@ -27,6 +38,34 @@ const SubscriptionCard = ({
   const canSetupAutopay =
     status === "pending_mandate" &&
     String(subscription.payment_method || "").toLowerCase() === "upi_autopay";
+  const twiceDaily = String(subscription.frequency || "").toLowerCase() === "twice_a_day";
+  const variantSize = formatVariantSize(subscription);
+  const primarySlot = subscription.morning_slot || subscription.delivery_slot;
+  const recipientName =
+    subscription.recipient_name ||
+    subscription.customer_name ||
+    subscription.name ||
+    subscription.address?.name ||
+    "";
+  const mobileNumber =
+    subscription.mobile ||
+    subscription.phone ||
+    subscription.customer_mobile ||
+    subscription.customer_phone ||
+    subscription.address?.mobile ||
+    subscription.address?.phone ||
+    "";
+  const addressText =
+    typeof subscription.address === "string"
+      ? subscription.address
+      : [
+          subscription.address?.address || subscription.delivery_address || subscription.street,
+          subscription.address?.city || subscription.city,
+          subscription.address?.state || subscription.state,
+          subscription.address?.pincode || subscription.pincode,
+        ]
+          .filter(Boolean)
+          .join(", ");
 
   return (
     <div className="overflow-hidden rounded-3xl border border-gray-100 bg-white p-3 shadow-md shadow-black/5 transition hover:shadow-lg sm:rounded-2xl sm:p-5">
@@ -49,10 +88,11 @@ const SubscriptionCard = ({
               <h3 className="line-clamp-2 text-sm font-extrabold leading-snug text-gray-900 sm:text-base">
                 {subscription.product_name || "Milk Subscription"}
               </h3>
-              {(subscription.variant_name || subscription.unit_name) && (
+              <p className="mt-0.5 text-[10px] font-semibold text-gray-400">Subscription #{subscription.subscription_id}</p>
+              {variantSize && (
                 <span className="mt-1 inline-flex items-center gap-1 rounded-lg bg-primary-50 px-2 py-0.5 text-[11px] font-bold text-primary-700 sm:px-2.5 sm:text-xs">
                   <span className="text-primary-400">Size:</span>{" "}
-                  {subscription.variant_name || subscription.unit_name}
+                  {variantSize}
                 </span>
               )}
             </div>
@@ -61,25 +101,25 @@ const SubscriptionCard = ({
 
           <div className="grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4 sm:text-xs">
             <div className="rounded-xl bg-gray-50 px-2.5 py-2 sm:px-3">
-              <p className="font-bold uppercase tracking-wide text-gray-400 sm:normal-case sm:tracking-normal">Qty</p>
+              <p className="font-bold uppercase tracking-wide text-gray-400 sm:normal-case sm:tracking-normal">{twiceDaily ? "Daily total" : "Per delivery"}</p>
               <p className="font-extrabold text-gray-800">
-                {subscription.quantity} {subscription.quantity_unit}
+                {formatMeasure(subscription.quantity, subscription.quantity_unit || subscription.unit_name)}
               </p>
             </div>
             <div className="rounded-xl bg-gray-50 px-2.5 py-2 sm:px-3">
-              <p className="font-bold uppercase tracking-wide text-gray-400 sm:normal-case sm:tracking-normal">Plan</p>
+              <p className="font-bold uppercase tracking-wide text-gray-400 sm:normal-case sm:tracking-normal">Frequency · Plan</p>
               <p className="font-extrabold text-gray-800">
-                {labelFrom(PLAN_TYPES, subscription.plan_type)}
+                {formatSubscriptionFrequency(subscription.frequency)} · {labelFrom(PLAN_TYPES, subscription.plan_type)}
               </p>
             </div>
             <div className="rounded-xl bg-gray-50 px-2.5 py-2 sm:px-3">
-              <p className="font-bold uppercase tracking-wide text-gray-400 sm:normal-case sm:tracking-normal">Next</p>
+              <p className="font-bold uppercase tracking-wide text-gray-400 sm:normal-case sm:tracking-normal">Next delivery</p>
               <p className="font-extrabold text-gray-800">
-                {formatDate(subscription.next_delivery)}
+                {status === "cancelled" ? "—" : subscription.next_delivery ? formatDate(subscription.next_delivery) : status === "pending_mandate" ? "Awaiting AutoPay" : "Not scheduled"}
               </p>
             </div>
             <div className="rounded-xl bg-gray-50 px-2.5 py-2 sm:px-3">
-              <p className="font-bold uppercase tracking-wide text-gray-400 sm:normal-case sm:tracking-normal">Amount</p>
+              <p className="font-bold uppercase tracking-wide text-gray-400 sm:normal-case sm:tracking-normal">Plan amount</p>
               <p className="font-extrabold text-gray-800">
                 {price(subscription.total_plan_amount)}
               </p>
@@ -87,6 +127,55 @@ const SubscriptionCard = ({
           </div>
         </div>
       </div>
+
+      <div className="mt-4 rounded-2xl border border-primary-100 bg-gradient-to-r from-primary-50/80 to-emerald-50/70 p-3 sm:p-4">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[11px] font-extrabold uppercase tracking-wide text-primary-800">Delivery schedule</p>
+          <span className="rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-bold text-gray-600">{formatSubscriptionPayment(subscription.payment_method)}</span>
+        </div>
+        {twiceDaily ? (
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className="rounded-xl bg-white/80 px-3 py-2">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">Morning</p>
+              <p className="mt-0.5 text-xs font-extrabold text-gray-800">{formatMeasure(subscription.morning_quantity, subscription.quantity_unit || subscription.unit_name)} <span className="font-semibold text-gray-500">· {formatDeliverySlot(subscription.morning_slot)}</span></p>
+            </div>
+            <div className="rounded-xl bg-white/80 px-3 py-2">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">Evening</p>
+              <p className="mt-0.5 text-xs font-extrabold text-gray-800">{formatMeasure(subscription.evening_quantity, subscription.quantity_unit || subscription.unit_name)} <span className="font-semibold text-gray-500">· {formatDeliverySlot(subscription.evening_slot)}</span></p>
+            </div>
+          </div>
+        ) : (
+          <p className="text-xs font-extrabold text-gray-800">{formatDeliverySlot(primarySlot)} <span className="font-semibold text-gray-500">· {formatMeasure(subscription.quantity, subscription.quantity_unit || subscription.unit_name)} per delivery</span></p>
+        )}
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-primary-100 pt-2 text-[10px] font-semibold text-gray-500">
+          <span>Unit price: {price(subscription.unit_price)}</span>
+          <span>Starts: {formatDate(subscription.start_date)}</span>
+          <span>Ends: {formatDate(subscription.end_date)}</span>
+        </div>
+      </div>
+
+      {(addressText || recipientName || mobileNumber) && (
+        <div className="mt-3 flex items-start gap-2.5 rounded-2xl border border-gray-100 bg-gray-50/80 px-3.5 py-2.5 text-xs text-gray-600">
+          <LocationOnOutlinedIcon className="mt-0.5 shrink-0 text-[#046a38]" style={{ fontSize: 16 }} />
+          <div className="min-w-0 flex-1">
+            {(recipientName || mobileNumber) && (
+              <div className="flex flex-wrap items-center gap-x-2 text-xs font-bold text-gray-900">
+                {recipientName && <span>{recipientName}</span>}
+                {mobileNumber && (
+                  <span className="font-semibold text-gray-600 flex items-center gap-1">
+                    • <a href={`tel:${mobileNumber}`} className="hover:text-[#046a38] hover:underline">{mobileNumber}</a>
+                  </span>
+                )}
+              </div>
+            )}
+            {addressText && (
+              <p className="mt-0.5 line-clamp-1 text-[11px] text-gray-500">
+                {addressText}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
 
       {subscription.active_pause && (
         <div className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">

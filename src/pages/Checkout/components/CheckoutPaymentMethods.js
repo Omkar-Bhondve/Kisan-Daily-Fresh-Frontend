@@ -1,5 +1,5 @@
 import React from "react";
-import { FaLock, FaUniversity, FaWallet } from "react-icons/fa";
+import { FaLock, FaUniversity } from "react-icons/fa";
 import {
   PhonePeLogo,
   GooglePayLogo,
@@ -11,7 +11,7 @@ import {
 } from "./PaymentLogos";
 
 const CheckoutPaymentMethods = ({
-  paymentMethod = "UPI",
+  paymentMethod = "",
   onSelectPaymentMethod,
 }) => {
   return (
@@ -141,44 +141,7 @@ const CheckoutPaymentMethods = ({
           </div>
         </div>
 
-        {/* Option 4: Wallets */}
-        <div
-          onClick={() => onSelectPaymentMethod("WALLET")}
-          className={`cursor-pointer rounded-xl border p-4 transition-all ${
-            paymentMethod === "WALLET"
-              ? "border-2 border-[#046a38] bg-emerald-50/20 shadow-sm"
-              : "border-gray-200 bg-white hover:border-gray-300"
-          }`}
-        >
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div
-                className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                  paymentMethod === "WALLET"
-                    ? "border-[#046a38]"
-                    : "border-gray-400"
-                }`}
-              >
-                {paymentMethod === "WALLET" && (
-                  <div className="h-2 w-2 rounded-full bg-[#046a38]" />
-                )}
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-gray-900">Wallets</h3>
-                <p className="mt-0.5 text-xs text-gray-500">
-                  Paytm, Amazon Pay, Mobikwik & others
-                </p>
-              </div>
-            </div>
-
-            <div className="flex h-7 items-center justify-center gap-1.5 rounded-md border border-gray-200 bg-gray-50 px-2.5 py-0.5 text-gray-700">
-              <FaWallet className="h-3.5 w-3.5 text-[#046a38]" />
-              <span className="text-[11px] font-bold">Wallets</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Option 5: Cash on Delivery (COD) */}
+        {/* Option 4: Cash on Delivery (COD) */}
         <div
           onClick={() => onSelectPaymentMethod("COD")}
           className={`cursor-pointer rounded-xl border p-4 transition-all ${

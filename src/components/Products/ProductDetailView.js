@@ -4,11 +4,14 @@ import toast from "react-hot-toast";
 import { FaShoppingCart } from "react-icons/fa";
 import useStore from "../../store/useStore";
 import usePincodeCheck from "../../utils/usePincodeCheck";
+import { getActivePincode } from "../../utils/location";
+import { apiFetch } from "../../utils/apiFetch";
 import WishlistButton from "./WishlistButton";
 import { StarRating } from "./ProductDetailView/BadgeAndRating";
 import ImageGallery from "./ProductDetailView/ImageGallery";
 import ProductDetailsAccordion from "./ProductDetailView/ProductDetailsAccordion";
 import PincodeChecker from "./ProductDetailView/PincodeChecker";
+import NotifyMeButton from "./ProductDetailView/NotifyMeButton";
 
 const ProductDetailView = ({
   product,
@@ -19,7 +22,8 @@ const ProductDetailView = ({
   openAuthModal,
 }) => {
   const navigate = useNavigate();
-  const { incrementItem, decrementItem } = useStore();
+  const { incrementItem, decrementItem, fetchProductDetail } = useStore();
+  const defaultPincode = getActivePincode(useStore.getState()) || "";
   const [selectedVariant, setSelectedVariant] = useState(() => {
     // Lazy initializer: runs ONCE before the first render.
     // If this product is already in the cart, start with the variant that is
@@ -44,17 +48,75 @@ const ProductDetailView = ({
   });
   const [quantity, setQuantity] = useState(1);
   const [addingToCart, setAddingToCart] = useState(false);
-  const [pincode, setPincode] = useState("");
+  const [pincode, setPincode] = useState(defaultPincode);
   const [accordionOpen, setAccordionOpen] = useState(false);
+  const [productCoupons, setProductCoupons] = useState([]);
 
   const productId = product.product_id ?? product.id;
 
-  const { status: pincodeStatus, productAvailability } = usePincodeCheck(pincode, productId);
+  useEffect(() => {
+    let active = true;
+    if (!productId) return undefined;
+    apiFetch(`api/v1/customer/coupons/applicable-to-product/${productId}`)
+      .then((response) => { if (active) setProductCoupons(Array.isArray(response.data) ? response.data : []); })
+      .catch(() => { if (active) setProductCoupons([]); });
+    return () => { active = false; };
+  }, [productId]);
+
+  useEffect(() => {
+    if (defaultPincode) {
+      setPincode(defaultPincode);
+    }
+  }, [defaultPincode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handlePincodeChange = ({ pincode: newPin, isComplete }) => {
+    setPincode(newPin);
+    if (isComplete && newPin.length === 6) {
+      const slugOrKey = product.slug || product.product_slug || productId;
+      fetchProductDetail(slugOrKey, newPin);
+    }
+  };
+
+  const { status: pincodeStatus, message: pincodeMessage, productAvailability, stockLevel, availableStock } = usePincodeCheck(
+    pincode,
+    productId,
+    // Pass selected variant id for variant-level stock checks
+    selectedVariant?.product_variant_id ?? selectedVariant?.variant_id ?? null,
+  );
 
   // Out of stock at this pincode (delivery available but product not)
-  const isOutOfStock =
+  const isPincodeOOS =
     pincodeStatus === "serviceable" &&
     productAvailability?.product_available === false;
+
+  // Global OOS from API fields (is_in_stock, stock_status, is_out_of_stock, available_stock)
+  const isProductGloballyOOS =
+    product.is_out_of_stock === true ||
+    product.is_in_stock === false ||
+    product.stock_status === "OUT_OF_STOCK" ||
+    product.inStock === false ||
+    (product.available_stock !== undefined && product.available_stock !== null && Number(product.available_stock) === 0);
+
+  // Variant-level OOS: check selected variant's own stock fields
+  const isVariantOOS =
+    selectedVariant?.is_out_of_stock === true ||
+    selectedVariant?.is_in_stock === false ||
+    selectedVariant?.stock_status === "OUT_OF_STOCK" ||
+    selectedVariant?.inStock === false ||
+    (selectedVariant?.available_stock !== undefined && selectedVariant?.available_stock !== null && Number(selectedVariant?.available_stock) === 0);
+
+  // Combined: OOS if any of the above
+  const isOutOfStock = isPincodeOOS || isProductGloballyOOS || isVariantOOS;
+
+  // ── Granular stock level (from location-aware API) ─────────────────────────
+  // Priority: pincode-resolved > variant-level > product-level
+  const resolvedStockStatus = stockLevel ?? productAvailability?.stock_status ??
+    selectedVariant?.stock_status ?? product.stock_status ?? null;
+  const resolvedAvailableStock = availableStock ?? productAvailability?.available_stock ??
+    selectedVariant?.available_stock ?? product.available_stock ?? null;
+  const isLowStock     = !isOutOfStock && resolvedStockStatus === 'LOW_STOCK';     // 1-5 units
+  const isLimitedStock = !isOutOfStock && resolvedStockStatus === 'LIMITED_STOCK'; // 6-10 units
+  const isInStock      = !isOutOfStock && resolvedStockStatus === 'IN_STOCK';      // >10 units
 
   const images = product.images || [];
 
@@ -242,11 +304,8 @@ const ProductDetailView = ({
       toast.error("Please select a size/weight", { id: "select-size-toast" });
       return;
     }
-    if (!isAuthenticated) {
-      toast("Please login to add to cart", { icon: "🔒", id: "auth-required-toast" });
-      if (openAuthModal) openAuthModal();
-      return;
-    }
+    // Guests are allowed to add to cart (saved to localStorage guest cart).
+    // No login required here — the checkout step will prompt login when needed.
     setAddingToCart(true);
     try {
       await addToCart({ ...product, selectedVariant }, 1);
@@ -258,20 +317,13 @@ const ProductDetailView = ({
     }
   };
 
-  // Buy Now: add to cart (if not already present) then redirect to cart
+  // Buy Now: add to cart (if not already present) then redirect to /cart.
+  // Guests are allowed — cart is public. Login is prompted at checkout.
   const handleBuyNow = async () => {
     if (!selectedVariant) {
       toast.error("Please select a size/weight", {
         id: "select-size-toast",
       });
-      return;
-    }
-    if (!isAuthenticated) {
-      toast("Please login to place your order", {
-        icon: "🔒",
-        id: "auth-required-toast",
-      });
-      if (openAuthModal) openAuthModal();
       return;
     }
 
@@ -335,6 +387,18 @@ const ProductDetailView = ({
           {/* Ratings */}
           <StarRating rating={product.rating || 4.5} count={product.reviews_count || 128} />
 
+          {productCoupons.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-2" aria-label="Available product offers">
+              {productCoupons.map((coupon) => (
+                <span key={coupon.coupon_id ?? coupon.coupon_code} className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-[#f2faf5] px-3 py-1.5 text-xs font-bold text-[#046a38]">
+                  <span aria-hidden="true">✦</span>
+                  {coupon.coupon_name || coupon.coupon_code}
+                  {coupon.coupon_code && <span className="rounded bg-white px-1.5 py-0.5 tracking-wide">{coupon.coupon_code}</span>}
+                </span>
+              ))}
+            </div>
+          )}
+
           {/* Pricing & Availability Mint Box */}
           <div className="rounded-2xl bg-[#f2faf5] p-5 sm:p-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -352,7 +416,7 @@ const ProductDetailView = ({
                 <PincodeChecker
                   initialPincode={pincode}
                   productId={productId}
-                  onPincodeChange={({ pincode: newPin }) => setPincode(newPin)}
+                  onPincodeChange={handlePincodeChange}
                 />
               </div>
 
@@ -375,8 +439,7 @@ const ProductDetailView = ({
                         </svg>
                       </div>
                       <div className="leading-tight text-left">
-                        <div className="text-xs font-bold text-amber-600 sm:text-sm">Coming Soon to Your Area!</div>
-                        <div className="text-xs font-medium text-gray-500 sm:text-sm">We're expanding delivery — stay tuned</div>
+                        <div className="text-xs font-bold text-amber-600 sm:text-sm">{pincodeMessage || "Delivery is not available in your area."}</div>
                       </div>
                     </>
                   ) : isOutOfStock ? (
@@ -389,6 +452,42 @@ const ProductDetailView = ({
                       <div className="leading-tight text-left">
                         <div className="text-xs font-bold text-amber-600 sm:text-sm">Out of Stock</div>
                         <div className="text-xs font-medium text-gray-500 sm:text-sm">Currently unavailable at your location</div>
+                      </div>
+                    </>
+                  ) : isLowStock && resolvedAvailableStock !== null ? (
+                    <>
+                      <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 border-red-500 text-red-500">
+                        <svg className="h-3.5 w-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01" />
+                        </svg>
+                      </div>
+                      <div className="leading-tight text-left">
+                        <div className="text-xs font-bold text-red-600 sm:text-sm">Only {resolvedAvailableStock} left!</div>
+                        <div className="text-xs font-medium text-gray-500 sm:text-sm">Order soon before it sells out</div>
+                      </div>
+                    </>
+                  ) : isLimitedStock ? (
+                    <>
+                      <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 border-[#ea580c] text-[#ea580c]">
+                        <svg className="h-3.5 w-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                        </svg>
+                      </div>
+                      <div className="leading-tight text-left">
+                        <div className="text-xs font-bold text-[#00a859] sm:text-sm">Hurry!</div>
+                        <div className="text-xs font-bold text-[#ea580c] sm:text-sm">Limited Stock Available</div>
+                      </div>
+                    </>
+                  ) : isInStock ? (
+                    <>
+                      <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 border-[#00a859] text-[#00a859]">
+                        <svg className="h-3.5 w-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                        </svg>
+                      </div>
+                      <div className="leading-tight text-left">
+                        <div className="text-xs font-bold text-[#00a859] sm:text-sm">In Stock</div>
+                        <div className="text-xs font-medium text-gray-500 sm:text-sm">Available for fast delivery</div>
                       </div>
                     </>
                   ) : (
@@ -508,9 +607,32 @@ const ProductDetailView = ({
             </div>
           </div>
 
-          {/* Action Row: [Add to Cart / Quantity Counter], [Buy Now], [Subscribe], [Show More] */}
+          {/* Action Row: [Notify Me (if OOS)] OR [Add to Cart / Quantity Counter, Buy Now], [Subscribe] */}
           <div className="mt-6 flex flex-wrap items-center gap-3 sm:gap-4">
-            {isInCart ? (
+            {isOutOfStock ? (
+              /* Out of stock: Show Out of Stock label and prominent Notify Me button */
+              <>
+                <div className="flex items-center gap-2 rounded-2xl bg-gray-100 px-6 py-2.5 text-base font-bold text-gray-500 sm:py-3.5 sm:text-lg">
+                  <svg className="h-5 w-5 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                  </svg>
+                  <span>Out of Stock</span>
+                </div>
+                {selectedVariant && (
+                  <NotifyMeButton
+                    productId={productId}
+                    variantId={
+                      selectedVariant.product_variant_id ??
+                      selectedVariant.variant_id ??
+                      selectedVariant.id
+                    }
+                    pincode={pincode}
+                    isAuthenticated={isAuthenticated}
+                    openAuthModal={openAuthModal}
+                  />
+                )}
+              </>
+            ) : isInCart ? (
               /* Quantity Counter (shows after item is added to cart) */
               <div className="flex min-w-[125px] items-center justify-between gap-5 rounded-2xl bg-[#00a859] px-5 py-2.5 text-white shadow-sm sm:min-w-[135px] sm:py-3">
                 <button
@@ -540,23 +662,25 @@ const ProductDetailView = ({
               <button
                 type="button"
                 onClick={handleAddToCart}
-                disabled={!selectedVariant || cartLoading || addingToCart || isOutOfStock}
+                disabled={!selectedVariant || cartLoading || addingToCart}
                 className="flex items-center gap-2 rounded-2xl border-2 border-[#00a859] bg-white px-6 py-2.5 text-base font-bold text-[#00a859] shadow-sm transition-all hover:bg-[#00a859] hover:text-white disabled:cursor-not-allowed disabled:opacity-50 sm:py-3.5 sm:text-lg"
               >
                 <FaShoppingCart className="h-4 w-4" />
-                {isOutOfStock ? "Out of Stock" : "Add to Cart"}
+                Add to Cart
               </button>
             )}
 
-            {/* Buy Now Button */}
-            <button
-              type="button"
-              onClick={handleBuyNow}
-              disabled={!selectedVariant || cartLoading || isOutOfStock}
-              className="flex min-w-[130px] items-center justify-center rounded-2xl bg-[#00a859] px-8 py-2.5 text-base font-bold text-white shadow-sm transition-all hover:bg-[#00924c] disabled:cursor-not-allowed disabled:opacity-50 sm:min-w-[150px] sm:py-3.5 sm:text-lg"
-            >
-              Buy Now
-            </button>
+            {/* Buy Now Button (only when in stock) */}
+            {!isOutOfStock && (
+              <button
+                type="button"
+                onClick={handleBuyNow}
+                disabled={!selectedVariant || cartLoading}
+                className="flex min-w-[130px] items-center justify-center rounded-2xl bg-[#00a859] px-8 py-2.5 text-base font-bold text-white shadow-sm transition-all hover:bg-[#00924c] disabled:cursor-not-allowed disabled:opacity-50 sm:min-w-[150px] sm:py-3.5 sm:text-lg"
+              >
+                Buy Now
+              </button>
+            )}
 
             {/* Subscribe Button — visible only when product has subscription enabled */}
             {product.is_subscription_enabled && (
