@@ -53,6 +53,7 @@ const AddressForm = ({ onSuccess, onCancel }) => {
     else if (name === "name") clean = value.replace(/[^a-zA-Z\s]/g, "").slice(0, MAX_NAME_LENGTH);
     else if (name === "email") clean = value.replace(/[^a-zA-Z0-9._%+\-@]/g, "").slice(0, 50);
     else if (name === "address") clean = value.slice(0, MAX_ADDRESS_LENGTH);
+    else if (name === "gstin") clean = value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 15);
     const final = type === "checkbox" ? checked : clean;
     
     // No need for setPincodeCityState — it's derived from the API hook
@@ -199,6 +200,20 @@ const AddressForm = ({ onSuccess, onCancel }) => {
               {addrForm.email.length}/50
             </span>
           </div>
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-gray-500">
+            GSTIN (Optional)
+          </label>
+          <input
+            name="gstin"
+            value={addrForm.gstin || ""}
+            onChange={handleAddrChange}
+            maxLength={15}
+            autoCapitalize="characters"
+            className={addrInputClass("gstin")}
+            placeholder="For a GST invoice"
+          />
         </div>
       </div>
 

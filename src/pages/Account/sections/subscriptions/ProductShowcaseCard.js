@@ -48,7 +48,11 @@ const ProductShowcaseCard = ({ product, onSubscribe }) => {
                       : "border-gray-200 bg-gray-50 text-gray-600 hover:border-primary-300"
                   }`}
                 >
-                  <p className="text-[11px] font-extrabold sm:text-xs">{variant.variant_name}</p>
+                  <p className="text-[11px] font-extrabold sm:text-xs">
+                    {[variant.variant_name, variant.unit_name]
+                      .filter(Boolean)
+                      .join(" ") || "Variant"}
+                  </p>
                   <p className="mt-0.5 text-[10px] font-bold sm:text-[11px]">
                     Rs {Number(variant.discount_price || 0).toFixed(2)}
                     {Number(variant.original_price) > Number(variant.discount_price) && (

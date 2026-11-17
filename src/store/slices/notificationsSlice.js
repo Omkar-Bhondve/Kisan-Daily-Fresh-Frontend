@@ -58,10 +58,23 @@ export const createNotificationsSlice = (set) => ({
         data?.notifications ??
         [];
 
-      const meta =
-        data?.data?.meta ??
-        data?.meta ??
-        { page, limit, total: list.length, total_pages: 1 };
+      const responseData = data?.data ?? {};
+      const responseMeta = responseData.meta ?? data?.meta ?? {};
+      const currentPage = Number(responseMeta.page ?? responseData.page ?? page);
+      const currentLimit = Number(responseMeta.limit ?? responseData.limit ?? limit);
+      const total = Number(responseMeta.total ?? responseData.total ?? list.length);
+      const totalPages = Number(
+        responseMeta.total_pages ?? responseData.total_pages ?? Math.ceil(total / Math.max(currentLimit, 1)),
+      );
+      const meta = {
+        ...responseMeta,
+        page: currentPage,
+        limit: currentLimit,
+        total,
+        total_pages: totalPages,
+        has_more: responseMeta.has_more ?? responseData.has_more ?? currentPage < totalPages,
+        unread_in_scope: responseMeta.unread_in_scope ?? responseData.unread_in_scope,
+      };
 
       set((state) => ({
         serverNotifications: append
@@ -70,11 +83,13 @@ export const createNotificationsSlice = (set) => ({
         serverNotifications_loading: false,
         serverNotifications_meta: meta,
       }));
+      return list;
     } catch (err) {
       set({
         serverNotifications_loading: false,
         serverNotifications_error: err.message,
       });
+      return [];
     }
   },
 
@@ -88,11 +103,22 @@ export const createNotificationsSlice = (set) => ({
         method: 'PATCH',
       });
       // Update local state optimistically
-      set((state) => ({
-        serverNotifications: state.serverNotifications.map((n) =>
-          n.id === notificationId ? { ...n, is_read: true } : n
-        ),
-      }));
+      set((state) => {
+        const wasUnread = state.serverNotifications.some(
+          (notification) => notification.id === notificationId && !notification.is_read,
+        );
+        return {
+          serverNotifications: state.serverNotifications.map((n) =>
+            n.id === notificationId ? { ...n, is_read: true } : n
+          ),
+          ...(wasUnread && Number.isFinite(Number(state.serverNotifications_meta?.unread_in_scope))
+            ? { serverNotifications_meta: {
+                ...state.serverNotifications_meta,
+                unread_in_scope: Math.max(0, Number(state.serverNotifications_meta.unread_in_scope) - 1),
+              } }
+            : {}),
+        };
+      });
     } catch {
       // Silently ignore — non-critical
     }
@@ -111,6 +137,9 @@ export const createNotificationsSlice = (set) => ({
           ...n,
           is_read: true,
         })),
+        serverNotifications_meta: state.serverNotifications_meta
+          ? { ...state.serverNotifications_meta, unread_in_scope: 0 }
+          : state.serverNotifications_meta,
       }));
     } catch {
       // Silently ignore

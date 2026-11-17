@@ -21,102 +21,10 @@ import {
 
 const panelClass = "rounded-2xl border border-gray-100 bg-white p-4 shadow-sm sm:p-6";
 const buttonClass = "rounded-xl px-4 py-2.5 text-sm font-bold transition disabled:opacity-50";
-
-const API_RECORD_GROUPS = [
-  {
-    title: "Subscription",
-    fields: [
-      ["subscription_id", "Subscription ID"], ["customer_id", "Customer ID"],
-      ["product_id", "Product ID"], ["product_variant_id", "Variant ID"],
-      ["address_id", "Address ID"], ["status", "Status"],
-      ["quantity", "Quantity"], ["quantity_unit", "Quantity unit"],
-      ["frequency", "Delivery frequency"], ["plan_type", "Plan"],
-      ["delivery_slot", "Delivery slot"], ["morning_slot", "Morning slot"],
-      ["morning_quantity", "Morning quantity"], ["evening_slot", "Evening slot"],
-      ["evening_quantity", "Evening quantity"], ["payment_method", "Payment method"],
-    ],
-  },
-  {
-    title: "Billing and deliveries",
-    fields: [
-      ["cf_plan_id", "Cashfree plan ID"], ["cf_subscription_id", "Cashfree subscription ID"],
-      ["cf_mandate_id", "UPI mandate ID"], ["cf_subscription_status", "AutoPay status"],
-      ["modify_otp", "Modification OTP state"], ["modify_otp_expires_at", "OTP expiry"],
-      ["unit_price", "Unit price"], ["total_plan_amount", "Plan amount"],
-      ["start_date", "Start date"], ["end_date", "End date"],
-      ["next_billing_date", "Next billing date"], ["next_delivery", "Next delivery"],
-      ["delivered_count", "Delivered count"], ["pending_count", "Pending count"],
-    ],
-  },
-  {
-    title: "Product and delivery address",
-    fields: [
-      ["product_name", "Product"], ["variant_name", "Variant"], ["unit_name", "Variant unit"],
-      ["image1", "Product image 1"], ["image2", "Product image 2"],
-      ["address", "Address"], ["city", "City"], ["state", "State"], ["pincode", "Pincode"],
-      ["store_id", "Store ID"], ["hub_id", "Hub ID"], ["delivery_zone_id", "Delivery zone ID"],
-      ["pause_history", "Pause history"], ["created_at", "Created"], ["updated_at", "Last updated"],
-    ],
-  },
-];
-
-const recordValue = (subscription, field) => {
-  const value = subscription[field];
-  if (value === null || value === undefined || value === "") return "—";
-  if (field === "frequency") return formatSubscriptionFrequency(value);
-  if (field === "plan_type") return labelFrom(PLAN_TYPES, value);
-  if (field === "payment_method") return formatSubscriptionPayment(value);
-  if (["delivery_slot", "morning_slot", "evening_slot"].includes(field)) return formatDeliverySlot(value);
-  if (["quantity", "morning_quantity", "evening_quantity"].includes(field)) {
-    return formatMeasure(value, subscription.quantity_unit || subscription.unit_name);
-  }
-  if (["unit_price", "total_plan_amount"].includes(field)) return price(value);
-  if (["start_date", "end_date", "next_billing_date", "next_delivery"].includes(field)) return formatDate(value);
-  if (["created_at", "updated_at"].includes(field)) {
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString("en-IN");
-  }
-  if (field === "modify_otp") return "OTP is set";
-  if (field === "modify_otp_expires_at") {
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString("en-IN");
-  }
-  if (field === "cf_subscription_status") {
-    return String(value).replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
-  }
-  if (field === "pause_history") {
-    return Array.isArray(value) && value.length ? JSON.stringify(value) : "No pause history";
-  }
-  return String(value);
-};
-
-const SubscriptionApiRecord = ({ subscription }) => (
-  <section className={`${panelClass} space-y-5`}>
-    <div>
-      <h2 className="text-lg font-extrabold text-gray-900">Subscription information</h2>
-      <p className="mt-1 text-xs text-gray-500">Fields returned for this subscription by the API.</p>
-    </div>
-    {API_RECORD_GROUPS.map((group) => (
-      <div key={group.title}>
-        <h3 className="mb-2 text-xs font-extrabold uppercase tracking-wide text-primary-700">{group.title}</h3>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {group.fields.map(([field, label]) => (
-            <div key={field} className="min-w-0 rounded-xl bg-gray-50 px-3 py-2.5">
-              <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">{label}</p>
-              {field === "image1" || field === "image2" ? (
-                subscription[field] ? (
-                  <img src={subscription[field]} alt={label} className="mt-1 h-14 w-14 rounded-lg bg-white object-contain p-1" />
-                ) : <p className="mt-1 text-sm font-bold text-gray-700">—</p>
-              ) : (
-                <p className="mt-1 break-words text-sm font-bold text-gray-800">{recordValue(subscription, field)}</p>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-    ))}
-  </section>
-);
+const hasValue = (value) =>
+  value != null &&
+  (typeof value !== "string" || value.trim() !== "") &&
+  (!Array.isArray(value) || value.length > 0);
 
 const SubscriptionRoutePage = () => {
   const { subscriptionId, action = "view" } = useParams();
@@ -267,7 +175,25 @@ const SubscriptionRoutePage = () => {
     subscription?.city,
     subscription?.state,
     subscription?.pincode,
-  ].filter(Boolean).join(", ");
+  ].filter(hasValue).join(", ");
+  const deliveryName =
+    subscription?.name ||
+    subscription?.customer_name ||
+    subscription?.recipient_name ||
+    address?.name;
+  const deliveryPhone =
+    subscription?.mobile ||
+    subscription?.phone ||
+    subscription?.customer_mobile ||
+    address?.mobile;
+  const deliveryAddressText =
+    addressText ||
+    (hasValue(subscription?.delivery_address) ? subscription.delivery_address : "");
+  const hasDeliveryAddress = [
+    deliveryAddressText,
+    deliveryName,
+    deliveryPhone,
+  ].some(hasValue);
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-5 py-2 sm:py-4">
@@ -299,7 +225,6 @@ const SubscriptionRoutePage = () => {
 
           {action === "edit" && form && (
             <div className="space-y-5">
-              <SubscriptionApiRecord subscription={subscription} />
               <form onSubmit={handleEditSubmit} className={`${panelClass} space-y-5`}>
                 <div>
                   <h2 className="text-lg font-extrabold text-gray-900">Edit quantity or plan</h2>
@@ -384,41 +309,135 @@ const SubscriptionRoutePage = () => {
                   <div className="space-y-5">
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                       {[
-                        ["Product", subscription.product_name], ["Variant", formatVariantSize(subscription)],
-                        [String(subscription.frequency).toLowerCase() === "twice_a_day" ? "Daily total" : "Quantity per delivery", formatMeasure(subscription.quantity, subscription.quantity_unit || subscription.unit_name)],
-                        ["Frequency", formatSubscriptionFrequency(subscription.frequency)], ["Plan", labelFrom(plans, subscription.plan_type)],
-                        ["Delivery slot", formatDeliverySlot(subscription.delivery_slot)], ["Payment method", formatSubscriptionPayment(subscription.payment_method)],
-                        ["Morning delivery", `${formatMeasure(subscription.morning_quantity, subscription.quantity_unit || subscription.unit_name)} · ${formatDeliverySlot(subscription.morning_slot)}`],
-                        ...(subscription.evening_slot ? [["Evening delivery", `${formatMeasure(subscription.evening_quantity, subscription.quantity_unit || subscription.unit_name)} · ${formatDeliverySlot(subscription.evening_slot)}`]] : []),
-                        ["Start date", formatDate(subscription.start_date)], ["End date", formatDate(subscription.end_date)], ["Created", formatDate(subscription.created_at)],
-                        ["Next delivery", subscription.next_delivery ? formatDate(subscription.next_delivery) : String(subscription.status).toLowerCase() === "pending_mandate" ? "Awaiting AutoPay" : "Not scheduled"], ["Unit price", price(subscription.unit_price)],
-                        ["Next billing", formatDate(subscription.next_billing_date)],
-                        ...(subscription.cf_subscription_status ? [["AutoPay status", String(subscription.cf_subscription_status).replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase())]] : []),
-                        ...(subscription.cf_subscription_id ? [["Cashfree subscription", subscription.cf_subscription_id]] : []),
-                        ...(subscription.cf_mandate_id ? [["UPI mandate reference", subscription.cf_mandate_id]] : []),
-                        ["Plan amount", price(subscription.total_plan_amount)], ["Delivered", subscription.delivered_count ?? 0], ["Pending", subscription.pending_count ?? 0],
-                      ].map(([label, value]) => <div key={label} className="rounded-xl bg-gray-50 px-4 py-3"><p className="text-xs font-bold uppercase tracking-wide text-gray-400">{label}</p><p className="mt-1 break-words text-sm font-extrabold text-gray-900">{value !== null && value !== undefined && value !== "" ? value : "Not set"}</p></div>)}
+                        ["Product", subscription.product_name],
+                        ["Variant", formatVariantSize(subscription)],
+                        [
+                          String(subscription.frequency).toLowerCase() === "twice_a_day" ? "Daily total" : "Quantity per delivery",
+                          hasValue(subscription.quantity)
+                            ? formatMeasure(subscription.quantity, subscription.quantity_unit || subscription.unit_name)
+                            : null,
+                        ],
+                        ["Frequency", hasValue(subscription.frequency) ? formatSubscriptionFrequency(subscription.frequency) : null],
+                        ["Plan", hasValue(subscription.plan_type) ? labelFrom(plans, subscription.plan_type) : null],
+                        ["Delivery slot", hasValue(subscription.delivery_slot) ? formatDeliverySlot(subscription.delivery_slot) : null],
+                        ["Payment method", hasValue(subscription.payment_method) ? formatSubscriptionPayment(subscription.payment_method) : null],
+                        [
+                          "Morning delivery",
+                          [
+                            hasValue(subscription.morning_quantity)
+                              ? formatMeasure(subscription.morning_quantity, subscription.quantity_unit || subscription.unit_name)
+                              : null,
+                            hasValue(subscription.morning_slot) ? formatDeliverySlot(subscription.morning_slot) : null,
+                          ].filter(hasValue).join(" · "),
+                        ],
+                        [
+                          "Evening delivery",
+                          [
+                            hasValue(subscription.evening_quantity)
+                              ? formatMeasure(subscription.evening_quantity, subscription.quantity_unit || subscription.unit_name)
+                              : null,
+                            hasValue(subscription.evening_slot) ? formatDeliverySlot(subscription.evening_slot) : null,
+                          ].filter(hasValue).join(" · "),
+                        ],
+                        ["Start date", hasValue(subscription.start_date) ? formatDate(subscription.start_date) : null],
+                        ["End date", hasValue(subscription.end_date) ? formatDate(subscription.end_date) : null],
+                        ["Created", hasValue(subscription.created_at) ? formatDate(subscription.created_at) : null],
+                        ["Next delivery", hasValue(subscription.next_delivery) ? formatDate(subscription.next_delivery) : null],
+                        ["Unit price", hasValue(subscription.unit_price) ? price(subscription.unit_price) : null],
+                        ["Next billing", hasValue(subscription.next_billing_date) ? formatDate(subscription.next_billing_date) : null],
+                        [
+                          "AutoPay status",
+                          hasValue(subscription.cf_subscription_status)
+                            ? String(subscription.cf_subscription_status).replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase())
+                            : null,
+                        ],
+                        ["Cashfree subscription", subscription.cf_subscription_id],
+                        ["UPI mandate reference", subscription.cf_mandate_id],
+                        ["Plan amount", hasValue(subscription.total_plan_amount) ? price(subscription.total_plan_amount) : null],
+                        ["Delivered", subscription.delivered_count],
+                        ["Pending", subscription.pending_count],
+                      ]
+                        .filter(([, value]) => hasValue(value))
+                        .map(([label, value]) => (
+                          <div key={label} className="rounded-xl bg-gray-50 px-4 py-3">
+                            <p className="text-xs font-bold uppercase tracking-wide text-gray-400">{label}</p>
+                            <p className="mt-1 break-words text-sm font-extrabold text-gray-900">{value}</p>
+                          </div>
+                        ))}
                     </div>
-                    {(addressText || subscription.delivery_address || subscription.city || subscription.pincode || subscription.name || subscription.customer_name || subscription.mobile || subscription.phone) && (
+                    {hasDeliveryAddress && (
                       <div className="rounded-xl bg-primary-50 px-4 py-3">
                         <p className="text-xs font-bold uppercase tracking-wide text-primary-700">Delivery address</p>
-                        {(subscription.name || subscription.customer_name || subscription.recipient_name || subscription.mobile || subscription.phone || subscription.customer_mobile || address?.name || address?.mobile) && (
+                        {(hasValue(deliveryName) || hasValue(deliveryPhone)) && (
                           <div className="mt-1 flex flex-wrap items-center gap-x-2 text-sm font-bold text-gray-900">
-                            <span>{subscription.name || subscription.customer_name || subscription.recipient_name || address?.name}</span>
-                            {(subscription.mobile || subscription.phone || subscription.customer_mobile || address?.mobile) && (
+                            {hasValue(deliveryName) && <span>{deliveryName}</span>}
+                            {hasValue(deliveryPhone) && (
                               <span className="font-semibold text-gray-600">
-                                • {subscription.mobile || subscription.phone || subscription.customer_mobile || address?.mobile}
+                                • {deliveryPhone}
                               </span>
                             )}
                           </div>
                         )}
-                        <p className="mt-0.5 text-sm font-semibold text-gray-800">
-                          {addressText || subscription.delivery_address || [subscription.city, subscription.state, subscription.pincode].filter(Boolean).join(", ")}
-                        </p>
+                        {hasValue(deliveryAddressText) && (
+                          <p className="mt-0.5 whitespace-pre-line text-sm font-semibold text-gray-800">{deliveryAddressText}</p>
+                        )}
                       </div>
                     )}
-                    {subscription.active_pause && <div className="rounded-xl border border-amber-100 bg-amber-50 px-4 py-3"><p className="text-sm font-extrabold text-amber-900">Paused {formatDate(subscription.active_pause.pause_from)} – {formatDate(subscription.active_pause.pause_to)}</p><p className="text-xs text-amber-800">{String(subscription.active_pause.reason || "").replace(/_/g, " ")} {subscription.active_pause.comments}</p></div>}
-                    {subscription.pause_history?.length > 0 && <div><h2 className="mb-2 text-sm font-extrabold text-gray-900">Pause history</h2><div className="space-y-2">{subscription.pause_history.map((pause, index) => <div key={pause.pause_id || `${pause.pause_from}-${index}`} className="rounded-xl border border-gray-100 px-4 py-3 text-sm"><span className="font-bold">{formatDate(pause.pause_from)} – {formatDate(pause.pause_to)}</span><span className="ml-2 text-gray-500">{String(pause.reason || "Pause").replace(/_/g, " ")}</span></div>)}</div></div>}
+                    {subscription.active_pause && [
+                      subscription.active_pause.pause_from,
+                      subscription.active_pause.pause_to,
+                      subscription.active_pause.reason,
+                      subscription.active_pause.comments,
+                    ].some(hasValue) && (
+                      <div className="rounded-xl border border-amber-100 bg-amber-50 px-4 py-3">
+                        {[subscription.active_pause.pause_from, subscription.active_pause.pause_to].some(hasValue) && (
+                          <p className="text-sm font-extrabold text-amber-900">
+                            Paused {[subscription.active_pause.pause_from, subscription.active_pause.pause_to]
+                              .filter(hasValue)
+                              .map(formatDate)
+                              .join(" – ")}
+                          </p>
+                        )}
+                        {[subscription.active_pause.reason, subscription.active_pause.comments].some(hasValue) && (
+                          <p className="text-xs text-amber-800">
+                            {[
+                              hasValue(subscription.active_pause.reason)
+                                ? String(subscription.active_pause.reason).replace(/_/g, " ")
+                                : null,
+                              subscription.active_pause.comments,
+                            ].filter(hasValue).join(" — ")}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    {subscription.pause_history?.some((pause) =>
+                      [pause.pause_from, pause.pause_to, pause.reason, pause.comments].some(hasValue)
+                    ) && (
+                      <div>
+                        <h2 className="mb-2 text-sm font-extrabold text-gray-900">Pause history</h2>
+                        <div className="space-y-2">
+                          {subscription.pause_history.filter((pause) =>
+                            [pause.pause_from, pause.pause_to, pause.reason, pause.comments].some(hasValue)
+                          ).map((pause, index) => (
+                            <div key={pause.pause_id || `${pause.pause_from}-${index}`} className="rounded-xl border border-gray-100 px-4 py-3 text-sm">
+                              {[pause.pause_from, pause.pause_to].some(hasValue) && (
+                                <span className="font-bold">
+                                  {[pause.pause_from, pause.pause_to].filter(hasValue).map(formatDate).join(" – ")}
+                                </span>
+                              )}
+                              {[pause.reason, pause.comments].some(hasValue) && (
+                                <span className="ml-2 text-gray-500">
+                                  {[
+                                    hasValue(pause.reason) ? String(pause.reason).replace(/_/g, " ") : null,
+                                    pause.comments,
+                                  ].filter(hasValue).join(" — ")}
+                                </span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div>

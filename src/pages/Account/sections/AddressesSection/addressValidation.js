@@ -1,12 +1,13 @@
 export const EMPTY_FORM = {
   name: '', mobile: '', email: '', address_type: 'Home', address: '',
   pincode: '', city: '', state: '', latitude: '', longitude: '', is_default: false,
+  gstin: '',
 };
 
 export const ADDRESS_TYPES = ['Home', 'Work', 'Other'];
 export const REQUIRED = ['name', 'mobile', 'email', 'address', 'pincode', 'city', 'state'];
 export const SERVICEABLE_PINCODES = ['411028', '411023'];
-export const MAX_ADDRESS_LENGTH = 50;
+export const MAX_ADDRESS_LENGTH = 100;
 
 export const validateField = (name, value) => {
   switch (name) {

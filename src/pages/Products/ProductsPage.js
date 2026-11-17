@@ -27,8 +27,7 @@ const ProductsPage = () => {
   const searchResults        = useStore((s) => s.searchResults);
   const searchLoading        = useStore((s) => s.searchLoading);
   const searchProducts       = useStore((s) => s.searchProducts);
-  const userLocation         = useStore((s) => s.userLocation);
-  const activePincode        = userLocation?.pincode || getActivePincode();
+  const activePincode        = useStore((s) => getActivePincode(s));
 
 
 

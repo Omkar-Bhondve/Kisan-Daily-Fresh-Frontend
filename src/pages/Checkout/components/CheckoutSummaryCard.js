@@ -10,7 +10,7 @@ const CheckoutSummaryCard = ({
   const getDeliveryLabel = (opt) => {
     const upper = String(opt || "").toUpperCase();
     if (upper === "SCHEDULED") return "Scheduled Delivery";
-    if (upper === "EXPRESS") return "Express Delivery (30 Min)";
+    if (upper === "EXPRESS") return "Express Delivery";
     if (upper === "STANDARD") return "Standard Delivery";
     return upper ? `${upper.charAt(0) + upper.slice(1).toLowerCase()} Delivery` : "Standard Delivery";
   };

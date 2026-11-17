@@ -34,12 +34,17 @@ import SubscriptionsSection from "./pages/Account/sections/SubscriptionsSection"
 import SubscriptionRoutePage from "./pages/Account/sections/subscriptions/SubscriptionRoutePage";
 import ReferralSection from "./pages/Account/sections/ReferralSection";
 import NotificationsSection from "./pages/Account/sections/NotificationsSection";
+import NotificationDetailPage from "./pages/Account/sections/NotificationDetailPage";
 import HelpSection from "./pages/Account/sections/HelpSection";
 import WalletSection from "./pages/Account/sections/WalletSection";
+import MyReviewsSection from "./pages/Account/sections/MyReviewsSection";
 import AuthModal from "./components/AuthModal";
 import LocationModal from "./components/LocationModal";
+import FloatingChatbot from "./components/FloatingChatbot";
 import ScrollToTop from "./components/ScrollToTop";
 import { Toaster } from "react-hot-toast";
+import { Toaster as SonnerToaster } from "sonner";
+import "sonner/dist/styles.css";
 import { getCookie } from "./utils/cookies";
 import "./index.css";
 
@@ -104,14 +109,18 @@ function App() {
               <Route path="referral" element={<ReferralSection />} />
               <Route path="addresses" element={<AddressesSection />} />
               <Route path="notifications" element={<NotificationsSection />} />
+              <Route path="notifications/:notificationId" element={<NotificationDetailPage />} />
               <Route path="help" element={<HelpSection />} />
               <Route path="wallet" element={<WalletSection />} />
+              <Route path="reviews" element={<MyReviewsSection />} />
             </Route>
           </Routes>
         </main>
         <Footer />
         <AuthModal />
         <LocationModal />
+        <FloatingChatbot />
+        <SonnerToaster richColors position="top-right" closeButton />
         <Toaster
           position="top-center"
           toastOptions={{

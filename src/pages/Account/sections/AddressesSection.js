@@ -82,6 +82,7 @@ const AddressesSection = () => {
         pincode: editTarget.pincode || '',
         city: editTarget.city || '',
         state: editTarget.state || '',
+        gstin: editTarget.gstin || editTarget.gst_number || '',
         latitude: editTarget.latitude ?? '',
         longitude: editTarget.longitude ?? '',
         is_default: editTarget.is_default || false,

@@ -20,6 +20,7 @@ import { createReturnsSlice } from "./slices/returnsSlice";
 import { createWalletSlice } from "./slices/walletSlice";
 import { createLocationSlice } from "./slices/locationSlice";
 import { createNotifyMeSlice } from "./slices/notifyMeSlice";
+import { createReviewsSlice } from "./slices/reviewsSlice";
 
 const useStore = create(
   persist(
@@ -43,6 +44,7 @@ const useStore = create(
       ...createWalletSlice(set, get),
       ...createLocationSlice(set, get),
       ...createNotifyMeSlice(set, get),
+      ...createReviewsSlice(set, get),
     }),
     {
       name: "kissanfresh-storage",

@@ -289,11 +289,15 @@ const res = await apiFetch('/api/v1/products', { auth: false });
 | `/api/v1/customer/cart/add` | POST | Add item to cart |
 | `/api/v1/customer/cart/update` | PUT | Update cart qty |
 | `/api/v1/customer/cart/remove` | DELETE | Remove cart item |
+| `/api/v1/customer/products/check-stock` | POST | Check cart item stock for a delivery address or location |
 | `/api/v1/customer/wishlist` | GET / POST / DELETE | Wishlist |
 | `/api/v1/customer/orders` | GET | Order history |
 | `/api/v1/customer/addresses` | GET / POST / PUT / DELETE | Address CRUD |
 | `/api/v1/customer/subscriptions` | GET | Subscriptions |
 | `/api/v1/customer/returns` | GET / POST | Returns |
+| `/api/v1/chatbot/session/init` | POST | Start a customer support chat session |
+| `/api/v1/chatbot/message` | POST | Send a chat message or quick-option selection |
+| `/api/v1/chatbot/transfer` | POST | Hand off a support chat to WhatsApp |
 | `/api/v1/products` | GET | Product listing |
 | `/api/v1/categories` | GET | Categories |
 

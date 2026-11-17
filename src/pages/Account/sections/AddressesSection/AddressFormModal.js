@@ -61,6 +61,7 @@ const AddressFormModal = ({ initial = EMPTY_FORM, loading, onSubmit, onCancel, t
     else if (name === 'mobile') clean = value.replace(/\D/g, '').slice(0, 10);
     else if (name === 'city' || name === 'state') clean = value.replace(/[^a-zA-Z\s]/g, '');
     else if (name === 'address') clean = value.slice(0, MAX_ADDRESS_LENGTH);
+    else if (name === 'gstin') clean = value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 15);
     const final = type === 'checkbox' ? checked : clean;
     setForm((p) => name === 'pincode' && clean.length !== 6
       ? { ...p, pincode: final, city: '', state: '' }
@@ -198,6 +199,19 @@ const AddressFormModal = ({ initial = EMPTY_FORM, loading, onSubmit, onCancel, t
               placeholder="rahul@example.com"
             />
             {errors.email && touched.email && <p className="mt-1 text-[11px] text-red-500">{errors.email}</p>}
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold text-gray-600">GSTIN (optional)</label>
+            <input
+              name="gstin"
+              value={form.gstin || ''}
+              onChange={handleChange}
+              maxLength={15}
+              autoCapitalize="characters"
+              className={ic('gstin')}
+              placeholder="Enter GSTIN for a GST invoice"
+            />
           </div>
 
           {/* Address Type Selector */}

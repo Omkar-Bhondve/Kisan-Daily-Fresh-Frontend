@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 import { FaSpinner, FaMapMarkerAlt, FaClock, FaCalendarAlt, FaShieldAlt } from "react-icons/fa";
@@ -8,8 +8,9 @@ import PhoneOutlinedIcon from "@mui/icons-material/PhoneOutlined";
 import useStore from "../../../../store/useStore";
 import { Field, SelectField, inputClass } from "./FormFields";
 import {
+  DEFAULT_FREQUENCIES,
   DEFAULT_PLANS,
-  todayIso,
+  tomorrowIso,
   price,
   getAddressId,
 } from "./subscriptionUtils";
@@ -61,6 +62,23 @@ const defaultQuantityUnitForVariant = (unit) => {
   return String(unit || "litre").trim().toLowerCase();
 };
 
+const formatQuantityLimit = (value) => String(Number(value.toFixed(4)));
+
+const getUnitlessVariantName = (variant) => {
+  const name = String(variant?.variant_name || "").trim();
+  if (!name) return "";
+
+  const unit = String(variant?.unit_name || "").trim();
+  const suffix = unit
+    ? new RegExp(`\\s*${unit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i")
+    : /(kilograms?|kg|grams?|g|millilit(?:er|re)s?|ml|lit(?:er|re)s?|ltr|l|pieces?|pcs|units?)\s*$/i;
+  const match = name.match(suffix);
+  if (!match) return name;
+  const prefix = name.slice(0, match.index);
+  if (!/\d\s*$/.test(prefix) && !/\s$/.test(prefix)) return name;
+  return prefix.trim() || name;
+};
+
 const getVariantUnitsForQuantity = (quantity, quantityUnit, variant) => {
   const variantSize = Number.parseFloat(variant?.variant_name);
   const quantityMeasure = unitToBase(quantityUnit);
@@ -88,7 +106,7 @@ const StartSubscriptionPage = ({
   products,
   addresses,
   plans,
-  quantityOptions = [],
+  quantityLimits = {},
   frequencies,
   deliverySlots,
   paymentMethods,
@@ -102,12 +120,26 @@ const StartSubscriptionPage = ({
   const resolvedPlans = plans?.length ? plans : DEFAULT_PLANS;
   const configuredFrequencies = frequencies?.length
     ? frequencies
-    : [{ value: "daily", label: "Daily" }];
-  const resolvedFrequencies = configuredFrequencies.some(
-    (frequency) => frequency.value === "twice_a_day",
-  )
-    ? configuredFrequencies
-    : [...configuredFrequencies, { value: "twice_a_day", label: "Twice a day" }];
+    : DEFAULT_FREQUENCIES;
+  const primaryFrequencies = [
+    { value: "daily", label: "Daily" },
+    { value: "alternate_day", label: "Alternate Day" },
+    { value: "twice_a_day", label: "Twice a day" },
+  ];
+  const resolvedFrequencies = [
+    ...primaryFrequencies.map(
+      (fallback) =>
+        configuredFrequencies.find(
+          (frequency) => frequency.value === fallback.value,
+        ) || fallback,
+    ),
+    ...configuredFrequencies.filter(
+      (frequency) =>
+        !primaryFrequencies.some(
+          (primary) => primary.value === frequency.value,
+        ),
+    ),
+  ];
   const configuredSlots = deliverySlots?.length
     ? deliverySlots
     : [{ value: "06:00-08:00", label: "6 AM - 8 AM" }];
@@ -146,8 +178,8 @@ const StartSubscriptionPage = ({
     frequency: resolvedFrequencies[0]?.value || "daily",
     plan_type: resolvedPlans[0]?.value || "monthly",
     delivery_slot: resolvedSlots[0]?.value || "06:00-08:00",
-    payment_method: resolvedPaymentMethods[0]?.value || "monthly_billing",
-    start_date: todayIso(),
+    payment_method: "",
+    start_date: tomorrowIso(),
   });
 
   const [changeAddressOpen, setChangeAddressOpen] = useState(false);
@@ -176,6 +208,70 @@ const StartSubscriptionPage = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [resolvedPlans, form.plan_type],
   );
+  const readQuantityMaximum = (value) => {
+    const maximum = Number(value);
+    return Number.isFinite(maximum) && maximum >= 1
+      ? Math.floor(maximum)
+      : undefined;
+  };
+  const minQuantity = 1;
+  const quantityStep = 1;
+  const maxPerDelivery = readQuantityMaximum(quantityLimits.max_quantity);
+  const maxDailyQuantity = readQuantityMaximum(quantityLimits.max_daily_quantity);
+  const hasUsableQuantityLimit =
+    (Number.isFinite(maxPerDelivery) && maxPerDelivery >= minQuantity) ||
+    (    Number.isFinite(maxDailyQuantity) &&
+    maxDailyQuantity >= (form.frequency === "twice_a_day" ? 2 : 1));
+
+  const variantUnitsPerDelivery = useMemo(() => {
+    if (!selectedVariant) return 0;
+    if (form.frequency === "twice_a_day") {
+      return (
+        getVariantUnitsForQuantity(form.morning_quantity, form.quantity_unit, selectedVariant) +
+        getVariantUnitsForQuantity(form.evening_quantity, form.quantity_unit, selectedVariant)
+      );
+    }
+    return getVariantUnitsForQuantity(form.quantity, form.quantity_unit, selectedVariant);
+  }, [selectedVariant, form.frequency, form.quantity, form.morning_quantity, form.evening_quantity, form.quantity_unit]);
+
+  const pricePerDelivery = useMemo(
+    () => Number(selectedVariant?.discount_price || 0) * variantUnitsPerDelivery,
+    [selectedVariant, variantUnitsPerDelivery],
+  );
+
+  const estimatedDeliveryCount = useMemo(
+    () => estimateDeliveries(selectedPlan?.duration_days ?? 30, form.frequency),
+    [selectedPlan, form.frequency],
+  );
+
+  const estimatedPlanTotal = useMemo(
+    () => pricePerDelivery * estimatedDeliveryCount,
+    [pricePerDelivery, estimatedDeliveryCount],
+  );
+
+  const selectProduct = (product) => {
+    const firstVariant = product.variants?.[0];
+    setForm((current) => ({
+      ...current,
+      product_id: product.product_id,
+      product_variant_id: firstVariant?.product_variant_id || "",
+      ...(firstVariant
+        ? {
+            quantity: 1,
+            quantity_unit: defaultQuantityUnitForVariant(firstVariant.unit_name),
+          }
+        : {}),
+    }));
+  };
+
+  const selectVariant = (variant) => {
+    setForm((current) => ({
+      ...current,
+      product_variant_id: variant.product_variant_id,
+      quantity: 1,
+      quantity_unit: defaultQuantityUnitForVariant(variant.unit_name),
+    }));
+  };
 
   /* ── Auto-select product ── */
   useEffect(() => {
@@ -254,7 +350,7 @@ const StartSubscriptionPage = ({
             cur.evening_slot,
         payment_method: pmValid
           ? cur.payment_method
-          : resolvedPaymentMethods[0]?.value || cur.payment_method,
+          : "",
       };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -265,7 +361,75 @@ const StartSubscriptionPage = ({
     paymentMethods?.length,
   ]);
 
+  const getFieldMax = useCallback((fieldName, values) => {
+    let max = maxPerDelivery;
+    if (Number.isFinite(maxDailyQuantity)) {
+      if (values.frequency === "twice_a_day") {
+        const otherField =
+          fieldName === "morning_quantity" ? "evening_quantity" : "morning_quantity";
+        const otherQuantity = Number(values[otherField]);
+        const remainingDaily =
+          maxDailyQuantity - (Number.isFinite(otherQuantity) ? otherQuantity : 0);
+        max = Number.isFinite(max) ? Math.min(max, remainingDaily) : remainingDaily;
+      } else {
+        max = Number.isFinite(max)
+          ? Math.min(max, maxDailyQuantity)
+          : maxDailyQuantity;
+      }
+    }
+    if (!Number.isFinite(max)) return undefined;
+    return Math.floor(max);
+  }, [maxPerDelivery, maxDailyQuantity]);
+
+  const clampQuantity = useCallback((value, fieldName, values) => {
+    const parsed = Number(value);
+    const target = Number.isFinite(parsed) ? parsed : minQuantity;
+    const max = getFieldMax(fieldName, values);
+    const bounded = Math.max(minQuantity, Number.isFinite(max) ? Math.min(target, max) : target);
+    return Math.floor(bounded);
+  }, [getFieldMax]);
+
   const update = (name, value) => setForm((cur) => ({ ...cur, [name]: value }));
+  const updateQuantity = (fieldName, value) =>
+    setForm((current) => ({
+      ...current,
+      [fieldName]:
+        value === "" ? "" : clampQuantity(value, fieldName, current),
+    }));
+
+  useEffect(() => {
+    if (!hasUsableQuantityLimit) return;
+    setForm((current) => {
+      const next = { ...current };
+      next.quantity = clampQuantity(current.quantity, "quantity", next);
+      next.morning_quantity = clampQuantity(
+        current.morning_quantity,
+        "morning_quantity",
+        next,
+      );
+      next.evening_quantity = clampQuantity(
+        current.evening_quantity,
+        "evening_quantity",
+        next,
+      );
+      if (
+        next.quantity === current.quantity &&
+        next.morning_quantity === current.morning_quantity &&
+        next.evening_quantity === current.evening_quantity
+      ) {
+        return current;
+      }
+      return next;
+    });
+  }, [
+    hasUsableQuantityLimit,
+    form.frequency,
+    maxPerDelivery,
+    maxDailyQuantity,
+    minQuantity,
+    quantityStep,
+    clampQuantity,
+  ]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const updatePaymentMethod = (paymentMethod) =>
     setForm((current) => ({
@@ -283,67 +447,50 @@ const StartSubscriptionPage = ({
       toast.error("Add a delivery address first");
       return;
     }
-    if (
-      form.frequency === "twice_a_day" &&
-      (Number(form.morning_quantity) <= 0 || Number(form.evening_quantity) <= 0)
-    ) {
-      toast.error("Morning and evening quantities must be greater than zero");
+    if (!form.payment_method) {
+      toast.error("Please select a payment method");
       return;
     }
-    if (form.frequency !== "twice_a_day" && Number(form.quantity) <= 0) {
-      toast.error("Quantity must be greater than zero");
+    const submittedQuantities =
+      form.frequency === "twice_a_day"
+        ? [Number(form.morning_quantity), Number(form.evening_quantity)]
+        : [Number(form.quantity)];
+    const invalidQuantity = submittedQuantities.some((quantity, index) => {
+      const fieldName =
+        form.frequency === "twice_a_day"
+          ? index === 0
+            ? "morning_quantity"
+            : "evening_quantity"
+          : "quantity";
+      const max = getFieldMax(fieldName, form);
+      return (
+        !Number.isFinite(quantity) ||
+        quantity < minQuantity ||
+        (Number.isFinite(max) && quantity > max) ||
+        !Number.isInteger(quantity)
+      );
+    });
+    if (invalidQuantity) {
+      toast.error("Quantity must be a whole number within the allowed maximum");
+      return;
+    }
+    if (
+      form.frequency === "twice_a_day" &&
+      Number.isFinite(maxDailyQuantity) &&
+      Number(form.morning_quantity) + Number(form.evening_quantity) >
+        maxDailyQuantity + 1e-8
+    ) {
+      toast.error(`Total daily quantity cannot exceed ${quantityLimits.max_daily_quantity}`);
       return;
     }
     const sanitizedForm = {
       ...form,
-      quantity: Math.max(1, Math.round(Number(form.quantity || 1))),
-      morning_quantity: Math.max(1, Math.round(Number(form.morning_quantity || 1))),
-      evening_quantity: Math.max(1, Math.round(Number(form.evening_quantity || 1))),
+      quantity: clampQuantity(form.quantity, "quantity", form),
+      morning_quantity: clampQuantity(form.morning_quantity, "morning_quantity", form),
+      evening_quantity: clampQuantity(form.evening_quantity, "evening_quantity", form),
     };
     onSubmit(sanitizedForm);
   };
-
-  const renderQuantityOptions = (fieldName) => {
-    const validOptions = quantityOptions.filter(
-      (option) =>
-        option.unit === form.quantity_unit &&
-        Number.isInteger(Number(option.value)) &&
-        Number(option.value) >= 1
-    );
-    if (!validOptions.length) return null;
-    return (
-      <div className="flex flex-wrap gap-2">
-        {validOptions.map((option) => {
-          const optValue = Math.round(Number(option.value));
-          const selected =
-            Number(form[fieldName]) === optValue &&
-            form.quantity_unit === option.unit;
-          return (
-            <button
-              key={option.quantity_id ?? `${option.value}-${option.unit}`}
-              type="button"
-              onClick={() =>
-                setForm((current) => ({
-                  ...current,
-                  [fieldName]: optValue,
-                  quantity_unit: option.unit,
-                }))
-              }
-              className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${
-                selected
-                  ? "border-primary-500 bg-primary-50 text-primary-700"
-                  : "border-gray-200 bg-white text-gray-600 hover:border-primary-300"
-              }`}
-            >
-              {option.label}
-            </button>
-          );
-        })}
-      </div>
-    );
-  };
-
-
 
   return (
     <div className="min-h-[calc(100vh-120px)] bg-gradient-to-b from-emerald-50/70 via-white to-white">
@@ -381,7 +528,7 @@ const StartSubscriptionPage = ({
                       <button
                         key={product.product_id}
                         type="button"
-                        onClick={() => update("product_id", product.product_id)}
+                        onClick={() => selectProduct(product)}
                         className={`group flex min-h-[148px] w-full gap-3 rounded-2xl border p-3 text-left transition ${
                           selected
                             ? "border-primary-500 bg-primary-50 shadow-md shadow-primary-100"
@@ -419,10 +566,7 @@ const StartSubscriptionPage = ({
                                 key={variant.product_variant_id}
                                 className="rounded-md bg-gray-100 px-1.5 py-1 text-[10px] font-bold text-gray-600"
                               >
-                                {variant.variant_name}
-                                {variant.unit_name
-                                  ? ` ${variant.unit_name}`
-                                  : ""}{" "}
+                                {getUnitlessVariantName(variant)}
                                 · {price(variant.discount_price)}
                               </span>
                             ))}
@@ -455,9 +599,7 @@ const StartSubscriptionPage = ({
                         <button
                           key={variant.product_variant_id}
                           type="button"
-                          onClick={() => {
-                            update("product_variant_id", variant.product_variant_id);
-                          }}
+                          onClick={() => selectVariant(variant)}
                           className={`rounded-xl border px-4 py-3 text-left transition ${
                             selected
                               ? "border-primary-500 bg-primary-50 text-primary-700"
@@ -465,8 +607,7 @@ const StartSubscriptionPage = ({
                           }`}
                         >
                           <p className="text-sm font-extrabold">
-                            {variant.variant_name}
-                            {variant.unit_name ? ` ${variant.unit_name}` : ""}
+                            {getUnitlessVariantName(variant)}
                           </p>
                           <p className="mt-0.5 text-xs font-bold">
                             {price(variant.discount_price)}
@@ -715,42 +856,50 @@ const StartSubscriptionPage = ({
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
-                            onClick={() => update("morning_quantity", Math.max(1, Number(form.morning_quantity || 1) - 1))}
-                            disabled={Number(form.morning_quantity) <= 1}
+                            onClick={() => updateQuantity("morning_quantity", Number(form.morning_quantity || minQuantity) - quantityStep)}
+                            disabled={Number(form.morning_quantity) <= minQuantity}
                             className="flex h-8 w-8 items-center justify-center rounded-lg border border-amber-300 bg-white text-base font-bold text-gray-700 hover:bg-amber-50 disabled:opacity-40"
                           >
                             −
                           </button>
                           <input
                             type="number"
-                            min="1"
-                            step="1"
+                            min={minQuantity}
+                            max={getFieldMax("morning_quantity", form)}
+                            step={quantityStep}
                             value={form.morning_quantity}
                             onChange={(e) => {
                               const val = e.target.value;
                               if (val === "") {
-                                update("morning_quantity", "");
+                                updateQuantity("morning_quantity", "");
                                 return;
                               }
-                              const parsed = parseInt(val, 10);
-                              update("morning_quantity", isNaN(parsed) ? 1 : Math.max(1, parsed));
+                              updateQuantity("morning_quantity", val);
                             }}
                             onBlur={() => {
-                              if (!form.morning_quantity || Number(form.morning_quantity) < 1) update("morning_quantity", 1);
+                              updateQuantity("morning_quantity", form.morning_quantity);
                             }}
                             className="h-8 w-12 rounded-lg border border-amber-300 bg-white text-center text-xs font-black text-gray-900"
                             required
                           />
                           <button
                             type="button"
-                            onClick={() => update("morning_quantity", Number(form.morning_quantity || 1) + 1)}
+                            onClick={() => updateQuantity("morning_quantity", Number(form.morning_quantity || minQuantity) + quantityStep)}
+                            disabled={Number.isFinite(getFieldMax("morning_quantity", form)) && Number(form.morning_quantity) >= getFieldMax("morning_quantity", form)}
                             className="flex h-8 w-8 items-center justify-center rounded-lg border border-amber-300 bg-white text-base font-bold text-gray-700 hover:bg-amber-50"
                           >
                             +
                           </button>
-                          <span className="text-xs font-bold text-amber-950 ml-0.5">{form.quantity_unit}</span>
                         </div>
                       </div>
+                      {hasUsableQuantityLimit && (
+                        <p className="text-[11px] font-semibold text-amber-900/70">
+                          {Number.isFinite(getFieldMax("morning_quantity", form)) &&
+                            `Maximum per delivery: ${formatQuantityLimit(getFieldMax("morning_quantity", form))}`}
+                          {Number.isFinite(maxDailyQuantity) &&
+                            ` · Maximum per day: ${formatQuantityLimit(maxDailyQuantity)}`}
+                        </p>
+                      )}
                       <div>
                         <label className="mb-1 block text-[11px] font-bold text-amber-900/80">Morning Time Slot</label>
                         <SelectField value={form.morning_slot} onChange={(e) => update("morning_slot", e.target.value)}>
@@ -759,7 +908,6 @@ const StartSubscriptionPage = ({
                           ))}
                         </SelectField>
                       </div>
-                      {renderQuantityOptions("morning_quantity")}
                     </div>
 
                     {/* Evening */}
@@ -771,42 +919,50 @@ const StartSubscriptionPage = ({
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
-                            onClick={() => update("evening_quantity", Math.max(1, Number(form.evening_quantity || 1) - 1))}
-                            disabled={Number(form.evening_quantity) <= 1}
+                            onClick={() => updateQuantity("evening_quantity", Number(form.evening_quantity || minQuantity) - quantityStep)}
+                            disabled={Number(form.evening_quantity) <= minQuantity}
                             className="flex h-8 w-8 items-center justify-center rounded-lg border border-indigo-300 bg-white text-base font-bold text-gray-700 hover:bg-indigo-50 disabled:opacity-40"
                           >
                             −
                           </button>
                           <input
                             type="number"
-                            min="1"
-                            step="1"
+                            min={minQuantity}
+                            max={getFieldMax("evening_quantity", form)}
+                            step={quantityStep}
                             value={form.evening_quantity}
                             onChange={(e) => {
                               const val = e.target.value;
                               if (val === "") {
-                                update("evening_quantity", "");
+                                updateQuantity("evening_quantity", "");
                                 return;
                               }
-                              const parsed = parseInt(val, 10);
-                              update("evening_quantity", isNaN(parsed) ? 1 : Math.max(1, parsed));
+                              updateQuantity("evening_quantity", val);
                             }}
                             onBlur={() => {
-                              if (!form.evening_quantity || Number(form.evening_quantity) < 1) update("evening_quantity", 1);
+                              updateQuantity("evening_quantity", form.evening_quantity);
                             }}
                             className="h-8 w-12 rounded-lg border border-indigo-300 bg-white text-center text-xs font-black text-gray-900"
                             required
                           />
                           <button
                             type="button"
-                            onClick={() => update("evening_quantity", Number(form.evening_quantity || 1) + 1)}
+                            onClick={() => updateQuantity("evening_quantity", Number(form.evening_quantity || minQuantity) + quantityStep)}
+                            disabled={Number.isFinite(getFieldMax("evening_quantity", form)) && Number(form.evening_quantity) >= getFieldMax("evening_quantity", form)}
                             className="flex h-8 w-8 items-center justify-center rounded-lg border border-indigo-300 bg-white text-base font-bold text-gray-700 hover:bg-indigo-50"
                           >
                             +
                           </button>
-                          <span className="text-xs font-bold text-indigo-950 ml-0.5">{form.quantity_unit}</span>
                         </div>
                       </div>
+                      {hasUsableQuantityLimit && (
+                        <p className="text-[11px] font-semibold text-indigo-900/70">
+                          {Number.isFinite(getFieldMax("evening_quantity", form)) &&
+                            `Maximum per delivery: ${formatQuantityLimit(getFieldMax("evening_quantity", form))}`}
+                          {Number.isFinite(maxDailyQuantity) &&
+                            ` · Maximum per day: ${formatQuantityLimit(maxDailyQuantity)}`}
+                        </p>
+                      )}
                       <div>
                         <label className="mb-1 block text-[11px] font-bold text-indigo-900/80">Evening Time Slot</label>
                         <SelectField value={form.evening_slot} onChange={(e) => update("evening_slot", e.target.value)}>
@@ -815,7 +971,6 @@ const StartSubscriptionPage = ({
                           ))}
                         </SelectField>
                       </div>
-                      {renderQuantityOptions("evening_quantity")}
                     </div>
                   </div>
                 ) : (
@@ -826,49 +981,52 @@ const StartSubscriptionPage = ({
                         <span className="block text-xs font-black text-gray-900">
                           Quantity per Delivery
                         </span>
-                        <span className="text-[11px] font-semibold text-gray-500">
-                          Unit: {form.quantity_unit || "litre"}
-                        </span>
                       </div>
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => update("quantity", Math.max(1, Number(form.quantity || 1) - 1))}
-                          disabled={Number(form.quantity) <= 1}
+                          onClick={() => updateQuantity("quantity", Number(form.quantity || minQuantity) - quantityStep)}
+                          disabled={Number(form.quantity) <= minQuantity}
                           className="flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 bg-white text-base font-bold text-gray-700 transition hover:bg-gray-100 disabled:opacity-40"
                         >
                           −
                         </button>
                         <input
                           type="number"
-                          min="1"
-                          step="1"
+                          min={minQuantity}
+                          max={getFieldMax("quantity", form)}
+                          step={quantityStep}
                           value={form.quantity}
                           onChange={(e) => {
                             const val = e.target.value;
                             if (val === "") {
-                              update("quantity", "");
+                              updateQuantity("quantity", "");
                               return;
                             }
-                            const parsed = parseInt(val, 10);
-                            update("quantity", isNaN(parsed) ? 1 : Math.max(1, parsed));
+                            updateQuantity("quantity", val);
                           }}
                           onBlur={() => {
-                            if (!form.quantity || Number(form.quantity) < 1) update("quantity", 1);
+                            updateQuantity("quantity", form.quantity);
                           }}
                           className="h-9 w-14 rounded-xl border border-gray-200 bg-white text-center text-sm font-black text-gray-900 outline-none focus:border-[#046a38] focus:ring-1 focus:ring-[#046a38]"
                           required
                         />
                         <button
                           type="button"
-                          onClick={() => update("quantity", Number(form.quantity || 1) + 1)}
+                          onClick={() => updateQuantity("quantity", Number(form.quantity || minQuantity) + quantityStep)}
+                          disabled={Number.isFinite(getFieldMax("quantity", form)) && Number(form.quantity) >= getFieldMax("quantity", form)}
                           className="flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 bg-white text-base font-bold text-gray-700 transition hover:bg-gray-100"
                         >
                           +
                         </button>
                       </div>
                     </div>
-                    {renderQuantityOptions("quantity")}
+                    {hasUsableQuantityLimit && (
+                      <p className="text-[11px] font-semibold text-gray-500">
+                        {Number.isFinite(getFieldMax("quantity", form)) &&
+                          `Maximum per delivery: ${formatQuantityLimit(getFieldMax("quantity", form))}`}
+                      </p>
+                    )}
                   </div>
                 )}
 
@@ -894,7 +1052,7 @@ const StartSubscriptionPage = ({
                     </label>
                     <input
                       type="date"
-                      min={todayIso()}
+                      min={tomorrowIso()}
                       value={form.start_date}
                       onChange={(e) => update("start_date", e.target.value)}
                       className={inputClass}
@@ -972,36 +1130,50 @@ const StartSubscriptionPage = ({
                 {/* Cost Breakdown */}
                 {selectedVariant && (
                   <div className="rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50/50 via-white to-gray-50/50 p-4 space-y-2.5 text-xs">
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-gray-400 mb-1">Cost Breakdown</p>
+
+                    {/* Per-delivery quantity */}
+                    {form.frequency === "twice_a_day" ? (
+                      <>
+                        <div className="flex items-center justify-between text-gray-600">
+                          <span>Morning qty × price</span>
+                          <span className="font-extrabold text-gray-900">
+                            {form.morning_quantity} × {price(selectedVariant?.discount_price || 0)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-gray-600">
+                          <span>Evening qty × price</span>
+                          <span className="font-extrabold text-gray-900">
+                            {form.evening_quantity} × {price(selectedVariant?.discount_price || 0)}
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex items-center justify-between text-gray-600">
+                        <span>Qty per delivery × price</span>
+                        <span className="font-extrabold text-gray-900">
+                          {form.quantity} × {price(selectedVariant?.discount_price || 0)}
+                        </span>
+                      </div>
+                    )}
+
                     <div className="flex items-center justify-between text-gray-600">
-                      <span>Rate per delivery</span>
-                      <span className="font-extrabold text-gray-900">
-                        {price(
-                          Number(selectedVariant.discount_price || 0) *
-                            (form.frequency === "twice_a_day"
-                              ? Number(form.morning_quantity || 1) + Number(form.evening_quantity || 1)
-                              : Number(form.quantity || 1))
-                        )}
-                      </span>
+                      <span>Cost per day</span>
+                      <span className="font-extrabold text-gray-900">{price(pricePerDelivery)}</span>
                     </div>
+
                     <div className="flex items-center justify-between text-gray-600">
                       <span>
-                        Estimated deliveries ({selectedPlan?.label || form.plan_type} · {selectedPlan?.duration_days ?? 30}d)
+                        Deliveries ({selectedPlan?.label || form.plan_type}
+                        {selectedPlan?.duration_days ? ` · ${selectedPlan.duration_days}d` : ""} · {form.frequency.replace(/_/g, " ")})
                       </span>
-                      <span className="font-extrabold text-gray-900">
-                        ~{estimateDeliveries(selectedPlan?.duration_days ?? 30, form.frequency)}
-                      </span>
+                      <span className="font-extrabold text-gray-900">~{estimatedDeliveryCount}</span>
                     </div>
+
                     <div className="flex items-center justify-between border-t border-emerald-100/80 pt-2.5 text-sm">
                       <span className="font-extrabold text-gray-800">Est. Total for Plan</span>
                       <span className="text-base font-black text-[#046a38]">
-                        {price(
-                          Number(selectedVariant.discount_price || 0) *
-                            (form.frequency === "twice_a_day"
-                              ? getVariantUnitsForQuantity(form.morning_quantity, form.quantity_unit, selectedVariant) +
-                                getVariantUnitsForQuantity(form.evening_quantity, form.quantity_unit, selectedVariant)
-                              : getVariantUnitsForQuantity(form.quantity, form.quantity_unit, selectedVariant)) *
-                            estimateDeliveries(selectedPlan?.duration_days ?? 30, form.frequency)
-                        )}
+                        {price(estimatedPlanTotal)}
                       </span>
                     </div>
                   </div>
@@ -1015,6 +1187,8 @@ const StartSubscriptionPage = ({
                 >
                   {loading ? (
                     <FaSpinner className="h-4 w-4 animate-spin" />
+                  ) : !form.payment_method ? (
+                    "Select Payment Method to Continue"
                   ) : form.payment_method === "upi_autopay" ? (
                     "Set up AutoPay & Subscribe →"
                   ) : (

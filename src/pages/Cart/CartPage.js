@@ -5,6 +5,7 @@ import Loader from "../../components/Loader";
 import { FaShoppingBag, FaHeart, FaLock } from "react-icons/fa";
 import toast from "react-hot-toast";
 import usePincodeCheck from "../../utils/usePincodeCheck";
+import { getActivePincode } from "../../utils/location";
 
 import CartAddressCard from "./components/CartAddressCard";
 import CartDeliveryOptions from "./components/CartDeliveryOptions";
@@ -12,6 +13,32 @@ import CartProductsList from "./components/CartProductsList";
 import CartBillingSummary from "./components/CartBillingSummary";
 import CartCouponPanel from "./components/CartCouponPanel";
 import CartStickyFooter from "./components/CartStickyFooter";
+import CartSkeleton from "./components/CartSkeleton";
+
+const cartStockKey = (item) =>
+  `${item.product_id ?? item.product?.product_id ?? item.id}-${item.product_variant_id ?? item.variant_id ?? "base"}`;
+
+const isExplicitFalse = (value) => value === false || value === 0 || value === "0" || value === "false";
+const isExplicitTrue = (value) => value === true || value === 1 || value === "1" || value === "true";
+const isUnavailableStockResult = (item) => {
+  const status = String(item.stock_status || "").toUpperCase();
+  const available = item.available_stock == null ? null : Number(item.available_stock);
+  const requested = Number(item.requested_quantity ?? item.quantity ?? 1);
+  if (
+    isExplicitTrue(item.is_out_of_stock) ||
+    isExplicitFalse(item.is_available) ||
+    isExplicitFalse(item.delivery_available) ||
+    isExplicitFalse(item.in_stock) ||
+    ["OUT_OF_STOCK", "NOT_SERVICEABLE", "UNAVAILABLE", "SOLD_OUT", "INSUFFICIENT_STOCK"].includes(status)
+  ) {
+    return true;
+  }
+
+  if (available != null && Number.isFinite(requested) && requested > available) return true;
+  if (available != null && available > 0) return false;
+  if (available === 0) return true;
+  return status !== "" && !["IN_STOCK", "AVAILABLE", "LIMITED_STOCK", "LOW_STOCK"].includes(status);
+};
 
 const CartPage = () => {
   const navigate = useNavigate();
@@ -39,9 +66,11 @@ const CartPage = () => {
     deleteAddress,
     updateAddress,
     addresses_loading,
-    selected_address_id,
+    userLocation,
+    enteredPincode,
     setSelectedAddressId: setStoreSelectedAddressId,
     checkCartStock,
+    setActiveDeliveryContext,
   } = useStore();
 
   const [deliveryOption, setDeliveryOption] = useState("");
@@ -52,12 +81,53 @@ const CartPage = () => {
     locationState.selectedTimeSlotId || null
   );
   const [selectedAddressId, setSelectedAddressId] = useState(
-    locationState.selectedAddressId || selected_address_id || null
+    locationState.selectedAddressId || null
   );
   const [checkingStock, setCheckingStock] = useState(false);
+  const [stockAvailability, setStockAvailability] = useState({});
+  const [stockCheckLoading, setStockCheckLoading] = useState(false);
+  const [stockCheckError, setStockCheckError] = useState(false);
+
+  const defaultAddress =
+    isAuthenticated && user_addresses && user_addresses.length > 0
+      ? user_addresses.find((a) => String(a.address_id ?? a.id) === String(selectedAddressId)) ||
+        user_addresses.find((a) => a.is_default) ||
+        user_addresses[0]
+      : null;
+
+  const locationPincode =
+    enteredPincode ||
+    userLocation?.pincode ||
+    userLocation?.location?.pincode ||
+    getActivePincode() ||
+    "";
+  var activePincode = String(defaultAddress?.pincode || locationPincode || "").trim();
+  var activeLatitude =
+    defaultAddress?.latitude ??
+    userLocation?.latitude ??
+    userLocation?.location?.latitude ??
+    null;
+  var activeLongitude =
+    defaultAddress?.longitude ??
+    userLocation?.longitude ??
+    userLocation?.location?.longitude ??
+    null;
+  const {
+    status: pincodeStatus,
+    message: pincodeMessage,
+    data: pincodeData,
+  } = usePincodeCheck(activePincode);
 
   const handleSelectDeliveryOption = (typeLower, feeNum) => {
     setDeliveryOption(typeLower);
+    // Keep the slice in sync so mutations re-fetch with the correct delivery type
+    if (typeof setActiveDeliveryContext === "function") {
+      setActiveDeliveryContext({
+        deliveryType: typeLower,
+        addressId: selectedAddressId,
+        pincode: activePincode,
+      });
+    }
   };
 
   const handleSelectTimeSlot = (slotName, slotId) => {
@@ -67,13 +137,61 @@ const CartPage = () => {
     }
   };
 
-  // Use API values directly — no local recalculation
-  // cart_meta.delivery_fee and cart_meta.total_amount come straight from the API response
-  const activeDeliveryFee = parseFloat(cart_meta?.delivery_fee ?? 0);
-  const activeTotalAmount = parseFloat(cart_meta?.total_amount ?? 0);
   const selectedDeliveryOption = deliveryOption;
 
+  // ── Delivery fee resolution ────────────────────────────────────────────────
+  // Source of truth for per-option fees is the `delivery_options` array
+  // returned by the API — it already accounts for free-delivery thresholds.
+  // `cart_meta.delivery_fee` only reflects the fee for the last delivery_type
+  // sent to the backend, so we look up the selected option directly from the
+  // array to stay accurate whenever items are added / removed.
+  const deliveryOptionsFromApi = Array.isArray(cart_meta?.delivery_options)
+    ? cart_meta.delivery_options
+    : [];
+
+  const selectedOptionFromApi = selectedDeliveryOption
+    ? deliveryOptionsFromApi.find(
+        (opt) =>
+          String(opt.type || "").trim().toLowerCase() ===
+          String(selectedDeliveryOption).trim().toLowerCase()
+      )
+    : null;
+
+  // Fee from the matched delivery option in the API response.
+  // Falls back to `cart_meta.delivery_fee` only when the options array is
+  // empty (e.g. guest cart or first load before a delivery type is selected).
+  const activeDeliveryFee = selectedDeliveryOption
+    ? selectedOptionFromApi != null
+      ? parseFloat(selectedOptionFromApi.fee ?? 0)
+      : parseFloat(cart_meta?.delivery_fee ?? 0)
+    : 0;
+
+  // Total payable = API subtotal + tax + resolved delivery fee (not the
+  // backend's total_amount which may embed a stale / different delivery fee).
+  const apiSubtotal  = parseFloat(cart_meta?.subtotal ?? 0);
+  const apiTax       = parseFloat(cart_meta?.tax_amount ?? 0);
+  const apiDiscount  = parseFloat(cart_meta?.discount_amount ?? 0);
+
+  // MRP total and Selling Price total — computed from cart items
+  const mrpTotal = cart.reduce((sum, item) => {
+    const mrp = parseFloat(item.originalPrice ?? item.original_price ?? 0);
+    const sp  = parseFloat(item.price ?? 0);
+    const qty = parseInt(item.quantity || 1, 10);
+    return sum + (mrp > 0 ? mrp : sp) * qty;
+  }, 0);
+  const sellingPriceTotal = cart.reduce((sum, item) => {
+    return sum + parseFloat(item.price ?? 0) * parseInt(item.quantity || 1, 10);
+  }, 0);
+  // Item-level discount = MRP − Selling Price (> 0 only when items have discounts)
+  const itemDiscountTotal = mrpTotal > sellingPriceTotal ? +(mrpTotal - sellingPriceTotal).toFixed(2) : 0;
+
+  const activeTotalAmount = selectedDeliveryOption
+    ? apiSubtotal + apiTax + activeDeliveryFee - apiDiscount
+    : apiSubtotal + apiTax - apiDiscount;
+
   const hasMountedRef = useRef(false);
+  const hasInitializedAddressRef = useRef(false);
+  const hasManuallySelectedAddressRef = useRef(false);
   // Track the last delivery type sent to the API so we avoid duplicate fetches.
   const lastFetchedDeliveryTypeRef = useRef(null);
 
@@ -104,36 +222,160 @@ const CartPage = () => {
     }
   }, [deliveryOption]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Keep the slice's active delivery context in sync so mutations (remove/
+  // increment/decrement) always re-fetch with the correct delivery type,
+  // address and pincode — keeping delivery fee display accurate at all times.
+  useEffect(() => {
+    if (!hasMountedRef.current) return;
+    if (typeof setActiveDeliveryContext === "function") {
+      setActiveDeliveryContext({
+        deliveryType: selectedDeliveryOption || null,
+        addressId: selectedAddressId,
+        pincode: activePincode || null,
+      });
+    }
+  }, [selectedDeliveryOption, selectedAddressId, activePincode]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!user_addresses || user_addresses.length === 0) return;
-    const currentOrStored = selectedAddressId || locationState.selectedAddressId || selected_address_id;
-    const exists = currentOrStored && user_addresses.some((a) => String(a.address_id ?? a.id) === String(currentOrStored));
-    if (exists) {
-      if (String(selectedAddressId) !== String(currentOrStored)) {
-        setSelectedAddressId(currentOrStored);
-      }
-      return;
-    }
-    const def = user_addresses.find((a) => a.is_default) || user_addresses[0];
-    if (def) {
-      const defId = def.address_id ?? def.id;
-      setSelectedAddressId(defId);
-    }
-  }, [user_addresses, selected_address_id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const defaultAddress =
-    isAuthenticated && user_addresses && user_addresses.length > 0
-      ? user_addresses.find((a) => String(a.address_id ?? a.id) === String(selectedAddressId)) ||
-        user_addresses.find((a) => a.is_default) ||
-        user_addresses[0]
+    const routeAddress = locationState.selectedAddressId
+      ? user_addresses.find((address) => String(address.address_id ?? address.id) === String(locationState.selectedAddressId))
+      : null;
+    const currentAddress = selectedAddressId
+      ? user_addresses.find((address) => String(address.address_id ?? address.id) === String(selectedAddressId))
       : null;
 
-  const activePincode = defaultAddress?.pincode ? String(defaultAddress.pincode).trim() : "";
-  const {
-    status: pincodeStatus,
-    message: pincodeMessage,
-    data: pincodeData,
-  } = usePincodeCheck(activePincode);
+    if (hasInitializedAddressRef.current && (hasManuallySelectedAddressRef.current || currentAddress)) {
+      return;
+    }
+
+    const initialAddress = routeAddress || user_addresses.find((address) => address.is_default) || user_addresses[0];
+    if (!initialAddress) return;
+
+    const initialAddressId = initialAddress.address_id ?? initialAddress.id;
+    hasInitializedAddressRef.current = true;
+    setStoreSelectedAddressId?.(initialAddressId);
+    if (String(selectedAddressId) !== String(initialAddressId)) {
+      setSelectedAddressId(initialAddressId);
+      if (isAuthenticated && !is_guest_cart) {
+        fetchCart(initialAddress.pincode || null, deliveryOption || null, initialAddressId);
+      }
+    }
+  }, [user_addresses, selectedAddressId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const hasUnavailableCartItems = Object.values(stockAvailability).some((item) => item.is_unavailable);
+
+  // Refresh per-item availability whenever the cart or selected delivery address changes.
+  // This keeps the badges in sync with the same address that checkout will validate.
+  useEffect(() => {
+    if (cart_loading && cart.length === 0) {
+      setStockAvailability({});
+      setStockCheckLoading(false);
+      return undefined;
+    }
+
+    const stockAddressId = isAuthenticated && !is_guest_cart ? selectedAddressId : null;
+    const hasCoordinates =
+      activeLatitude != null &&
+      activeLatitude !== "" &&
+      activeLongitude != null &&
+      activeLongitude !== "";
+    if (
+      cart.length === 0 ||
+      (!stockAddressId && !activePincode && !hasCoordinates)
+    ) {
+      setStockAvailability({});
+      setStockCheckLoading(false);
+      setStockCheckError(false);
+      return undefined;
+    }
+
+    let active = true;
+    setStockCheckLoading(true);
+    setStockCheckError(false);
+
+    checkCartStock({
+      address_id: stockAddressId,
+      pincode: activePincode,
+      latitude: activeLatitude,
+      longitude: activeLongitude,
+      cart_items: cart,
+    })
+      .then((response) => {
+        if (!active) return;
+        const data = response?.data || {};
+        const checkedItems = data.cart_items || data.items || [];
+        const nextAvailability = {};
+
+        checkedItems.forEach((checkedItem) => {
+          const status = String(checkedItem.stock_status || "").toUpperCase();
+          const requestedQuantity = Number(
+            checkedItem.requested_quantity ?? checkedItem.quantity ??
+            cart.find((item) => String(item.product_id ?? item.id) === String(checkedItem.product_id))?.quantity ?? 1
+          );
+          const availableStock = checkedItem.available_stock == null
+            ? null
+            : Number(checkedItem.available_stock);
+          const isUnavailable = isUnavailableStockResult({
+            ...checkedItem,
+            available_stock: availableStock,
+            requested_quantity: requestedQuantity,
+          });
+          const key = cartStockKey(checkedItem);
+
+          nextAvailability[key] = {
+            stock_status: status || (isUnavailable ? "OUT_OF_STOCK" : "IN_STOCK"),
+            stock_message: checkedItem.stock_message || checkedItem.message || null,
+            available_stock: availableStock,
+            is_unavailable: isUnavailable,
+          };
+        });
+
+        const hasGlobalStockBlock =
+          data.all_items_available === false ||
+          data.has_out_of_stock_items === true ||
+          data.can_proceed_to_checkout === false ||
+          data.is_pincode_serviceable === false ||
+          data.serviceable === false;
+        const hasItemStockBlock = Object.values(nextAvailability).some(
+          (item) => item.is_unavailable
+        );
+        if (hasGlobalStockBlock && !hasItemStockBlock) {
+          cart.forEach((item) => {
+            nextAvailability[cartStockKey(item)] = {
+              stock_status: data.is_pincode_serviceable === false || data.serviceable === false
+                ? "NOT_SERVICEABLE"
+                : "UNAVAILABLE",
+              stock_message: "Unavailable for this delivery location",
+              available_stock: null,
+              is_unavailable: true,
+            };
+          });
+        }
+
+        setStockAvailability(nextAvailability);
+      })
+      .catch(() => {
+        if (active) setStockCheckError(true);
+      })
+      .finally(() => {
+        if (active) setStockCheckLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [
+    cart,
+    cart_loading,
+    selectedAddressId,
+    activePincode,
+    activeLatitude,
+    activeLongitude,
+    isAuthenticated,
+    is_guest_cart,
+    checkCartStock,
+  ]);
 
   const handleCheckout = async () => {
     if (!isAuthenticated) {
@@ -173,12 +415,13 @@ const CartPage = () => {
       setCheckingStock(true);
       const stockRes = await checkCartStock({
         pincode: activePincode,
+        address_id: selectedAddressId,
         cart_items: cart,
       });
 
       const stockData = stockRes?.data || {};
 
-      if (stockData.is_pincode_serviceable === false) {
+      if (stockData.is_pincode_serviceable === false || stockData.serviceable === false) {
         toast.error(
           `Delivery is not available for pincode ${activePincode}. Please change your delivery address.`,
           { id: "cart-pincode-not-serviceable" }
@@ -187,10 +430,16 @@ const CartPage = () => {
         return;
       }
 
-      if (stockData.can_proceed_to_checkout === false || stockData.has_out_of_stock_items === true) {
-        const oosItems = (stockData.cart_items || []).filter(
-          (it) => it.is_out_of_stock || it.stock_status !== "IN_STOCK"
-        );
+      const checkedStockItems = stockData.cart_items || stockData.items || [];
+      const unavailableItems = checkedStockItems.filter(isUnavailableStockResult);
+      const hasUnresolvedGlobalStockBlock =
+        stockData.all_items_available === false ||
+        stockData.can_proceed_to_checkout === false ||
+        stockData.has_out_of_stock_items === true ||
+        checkedStockItems.length === 0;
+
+      if (unavailableItems.length > 0 || hasUnresolvedGlobalStockBlock) {
+        const oosItems = unavailableItems;
 
         if (oosItems.length > 0) {
           const oosMessages = oosItems.map((ci) => {
@@ -198,13 +447,20 @@ const CartPage = () => {
               (it) => String(it.product_id ?? it.id) === String(ci.product_id)
             );
             const itemName = matchCartItem?.name || `Product #${ci.product_id}`;
-            if (ci.stock_status === "NOT_SERVICEABLE") {
-              return `${itemName} is not serviceable at this pincode`;
+            const requestedQuantity = Number(
+              ci.requested_quantity ?? ci.quantity ?? matchCartItem?.quantity ?? 1
+            );
+            if (String(ci.stock_status || "").toUpperCase() === "NOT_SERVICEABLE") {
+              return `${itemName} is not serviceable at the selected location`;
             }
-            if (ci.available_stock !== undefined && ci.available_stock > 0) {
-              return `${itemName}: only ${ci.available_stock} in stock (requested ${ci.requested_quantity})`;
+            if (
+              ci.available_stock != null &&
+              Number(ci.available_stock) > 0 &&
+              Number(ci.available_stock) < requestedQuantity
+            ) {
+              return `${itemName}: only ${ci.available_stock} in stock (requested ${requestedQuantity})`;
             }
-            return `${itemName} is out of stock`;
+            return ci.stock_message || ci.message || `${itemName} is unavailable`;
           });
 
           toast.custom(
@@ -289,7 +545,7 @@ const CartPage = () => {
           );
         } else {
           toast.error(
-            stockRes?.message || "Some items in your cart cannot be delivered. Please update your cart.",
+            "Stock could not be confirmed for every cart item. Please update your cart and try again.",
             { id: "cart-cannot-deliver" }
           );
         }
@@ -317,8 +573,12 @@ const CartPage = () => {
 
   const handleSelectAddress = (addr) => {
     const id = addr.address_id ?? addr.id;
+    hasManuallySelectedAddressRef.current = true;
     setSelectedAddressId(id);
     setStoreSelectedAddressId?.(id);
+    setStockAvailability({});
+    setStockCheckLoading(true);
+    setStockCheckError(false);
     if (addr.pincode) fetchCart(addr.pincode, selectedDeliveryOption, id);
   };
 
@@ -326,7 +586,11 @@ const CartPage = () => {
     if (!window.confirm("Delete this address?")) return;
     try {
       await deleteAddress(id);
-      if (String(selectedAddressId) === String(id)) setSelectedAddressId(null);
+      if (String(selectedAddressId) === String(id)) {
+        hasManuallySelectedAddressRef.current = false;
+        setSelectedAddressId(null);
+        setStoreSelectedAddressId?.(null);
+      }
       toast.success("Address deleted");
     } catch (err) {
       toast.error(err.message || "Failed to delete address");
@@ -393,13 +657,7 @@ const CartPage = () => {
   };
 
   if (cart_loading && cart.length === 0) {
-    return (
-      <Loader
-        fullScreen
-        label="Loading cart"
-        sublabel="Syncing your cart items and totals..."
-      />
-    );
+    return <CartSkeleton />;
   }
 
   if (!cart_loading && cart.length === 0) {
@@ -486,6 +744,9 @@ const CartPage = () => {
             cart={cart}
             cartCount={cart_count}
             cartLoading={cart_loading}
+            stockAvailability={stockAvailability}
+            stockCheckLoading={stockCheckLoading}
+            stockCheckError={stockCheckError}
             onIncrement={incrementItem}
             onDecrement={decrementItem}
             onRemove={removeFromCart}
@@ -515,23 +776,27 @@ const CartPage = () => {
             subtotal={cart_meta?.subtotal ?? 0}
             taxAmount={cart_meta?.tax_amount ?? 0}
             deliveryFee={activeDeliveryFee}
+            deliveryOptionSelected={Boolean(selectedDeliveryOption)}
             discountAmount={cart_meta?.discount_amount ?? 0}
             appliedCoupon={cart_meta?.applied_coupon}
             totalAmount={activeTotalAmount}
             freeDeliveryMinAmount={cart_meta?.free_delivery_min_amount ?? 0}
             amountNeededForFreeDelivery={cart_meta?.amount_needed_for_free_delivery ?? 0}
-            appliedLocation={cart_meta?.applied_location ?? null}
-            appliedPincode={cart_meta?.applied_pincode ?? null}
             totalItems={cart_meta?.total_items ?? 0}
             totalQuantity={cart_meta?.total_quantity ?? 0}
+            mrpTotal={mrpTotal}
+            sellingPriceTotal={sellingPriceTotal}
+            itemDiscountTotal={itemDiscountTotal}
           />
         </div>
 
         <CartStickyFooter
           grandTotal={activeTotalAmount}
           cartCount={cart_meta?.total_items ?? cart_count}
+          cartLoading={cart_loading}
           onCheckout={handleCheckout}
-          loading={checkingStock}
+          loading={checkingStock || stockCheckLoading}
+          checkoutBlocked={hasUnavailableCartItems}
           isAuthenticated={isAuthenticated}
         />
 

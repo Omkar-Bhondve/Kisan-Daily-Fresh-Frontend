@@ -2,7 +2,7 @@ import React, { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import useStore from "../../../../store/useStore";
 import {
-  getBankTransferValidationError,
+  getBankTransferValidationIssue,
   MAX_BANK_ACCOUNT_NUMBER_LENGTH,
   MAX_BANK_ACCOUNT_HOLDER_LENGTH,
   MAX_BANK_IFSC_CODE_LENGTH,
@@ -10,6 +10,7 @@ import {
   RETURN_REASON_CODES,
   RETURN_TYPE_OPTIONS,
   REFUND_PREFERENCE_OPTIONS,
+  getItemUnitLabel,
 } from "../../../../store/slices/returnsSlice";
 import toast from "react-hot-toast";
 import { buildAssetUrl } from "../../../../utils/api";
@@ -66,6 +67,16 @@ const RequestReturnModal = ({ order, item, onClose }) => {
   const [bankAccountHolder, setBankAccountHolder]     = useState("");
   const [bankName, setBankName]                       = useState("");
   const [upiId, setUpiId]                             = useState("");
+  const [bankValidationAttempted, setBankValidationAttempted] = useState(false);
+  const bankValidationIssue =
+    bankValidationAttempted && refundPreference === "BANK_TRANSFER"
+      ? getBankTransferValidationIssue({
+          bank_account_number: bankAccountNumber,
+          bank_ifsc_code: bankIfscCode,
+          bank_account_holder: bankAccountHolder,
+          bank_name: bankName,
+        })
+      : null;
 
   const maxQty      = parseInt(item?.quantity ?? item?.qty ?? 1, 10);
   const unitPrice   = parseFloat(item?.unit_price ?? item?.price ?? item?.selling_price ?? 0);
@@ -111,14 +122,15 @@ const RequestReturnModal = ({ order, item, onClose }) => {
 
     // Validate refund-method-specific fields
     if (refundPreference === "BANK_TRANSFER") {
-      const bankValidationError = getBankTransferValidationError({
+      setBankValidationAttempted(true);
+      const bankValidationIssue = getBankTransferValidationIssue({
         bank_account_number: bankAccountNumber,
         bank_ifsc_code: bankIfscCode,
         bank_account_holder: bankAccountHolder,
         bank_name: bankName,
       });
-      if (bankValidationError) {
-        toast.error(bankValidationError);
+      if (bankValidationIssue) {
+        toast.error(bankValidationIssue.message);
         return;
       }
     } else if (refundPreference === "UPI") {
@@ -185,7 +197,7 @@ const RequestReturnModal = ({ order, item, onClose }) => {
               </p>
               <p className="text-[11px] text-gray-500">
                 Order #{order?.order_number || order?.order_id}
-                {item?.variant_name ? ` · ${item.variant_name}` : ""}
+                {getItemUnitLabel(item) ? ` · ${getItemUnitLabel(item)}` : ""}
               </p>
               {unitPrice > 0 && (
                 <p className="mt-0.5 text-xs font-extrabold text-emerald-700">
@@ -400,7 +412,12 @@ const RequestReturnModal = ({ order, item, onClose }) => {
                     maxLength={MAX_BANK_ACCOUNT_NUMBER_LENGTH}
                     inputMode="numeric"
                     pattern="[0-9]*"
-                    className="w-full rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs text-gray-800 outline-none focus:border-emerald-500"
+                    aria-invalid={bankValidationIssue?.field === "bank_account_number"}
+                    className={`w-full rounded-lg border bg-white px-2.5 py-1.5 text-xs text-gray-800 outline-none ${
+                      bankValidationIssue?.field === "bank_account_number"
+                        ? "border-red-500 focus:border-red-500"
+                        : "border-gray-200 focus:border-emerald-500"
+                    }`}
                   />
                   <input
                     type="text"
@@ -408,7 +425,12 @@ const RequestReturnModal = ({ order, item, onClose }) => {
                     value={bankIfscCode}
                     onChange={(e) => setBankIfscCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
                     maxLength={MAX_BANK_IFSC_CODE_LENGTH}
-                    className="w-full rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs uppercase text-gray-800 outline-none focus:border-emerald-500"
+                    aria-invalid={bankValidationIssue?.field === "bank_ifsc_code"}
+                    className={`w-full rounded-lg border bg-white px-2.5 py-1.5 text-xs uppercase text-gray-800 outline-none ${
+                      bankValidationIssue?.field === "bank_ifsc_code"
+                        ? "border-red-500 focus:border-red-500"
+                        : "border-gray-200 focus:border-emerald-500"
+                    }`}
                     maxLength={11}
                   />
                   <input
@@ -417,7 +439,12 @@ const RequestReturnModal = ({ order, item, onClose }) => {
                     value={bankAccountHolder}
                     onChange={(e) => setBankAccountHolder(e.target.value)}
                     maxLength={MAX_BANK_ACCOUNT_HOLDER_LENGTH}
-                    className="w-full rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs text-gray-800 outline-none focus:border-emerald-500"
+                    aria-invalid={bankValidationIssue?.field === "bank_account_holder"}
+                    className={`w-full rounded-lg border bg-white px-2.5 py-1.5 text-xs text-gray-800 outline-none ${
+                      bankValidationIssue?.field === "bank_account_holder"
+                        ? "border-red-500 focus:border-red-500"
+                        : "border-gray-200 focus:border-emerald-500"
+                    }`}
                   />
                   <input
                     type="text"
@@ -425,7 +452,12 @@ const RequestReturnModal = ({ order, item, onClose }) => {
                     value={bankName}
                     onChange={(e) => setBankName(e.target.value)}
                     maxLength={MAX_BANK_NAME_LENGTH}
-                    className="w-full rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs text-gray-800 outline-none focus:border-emerald-500"
+                    aria-invalid={bankValidationIssue?.field === "bank_name"}
+                    className={`w-full rounded-lg border bg-white px-2.5 py-1.5 text-xs text-gray-800 outline-none ${
+                      bankValidationIssue?.field === "bank_name"
+                        ? "border-red-500 focus:border-red-500"
+                        : "border-gray-200 focus:border-emerald-500"
+                    }`}
                   />
                 </div>
               </div>

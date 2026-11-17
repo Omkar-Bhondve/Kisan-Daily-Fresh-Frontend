@@ -33,7 +33,7 @@ export const getUpiIdValidationError = (value) => {
   return null;
 };
 
-export const getBankTransferValidationError = ({
+export const getBankTransferValidationIssue = ({
   bank_account_number,
   bank_ifsc_code,
   bank_account_holder,
@@ -44,26 +44,154 @@ export const getBankTransferValidationError = ({
   const accountHolder = String(bank_account_holder ?? "").trim();
   const name = String(bank_name ?? "").trim();
 
-  if (!accountNumber) return "Please enter your bank account number.";
+  if (!accountNumber) {
+    return { field: "bank_account_number", message: "Please enter your bank account number." };
+  }
   if (!/^\d{1,18}$/.test(accountNumber)) {
-    return "Bank account number must contain 1 to 18 digits.";
+    return { field: "bank_account_number", message: "Bank account number must contain 1 to 18 digits." };
   }
-  if (!ifscCode) return "Please enter the IFSC code.";
+  if (!ifscCode) return { field: "bank_ifsc_code", message: "Please enter the IFSC code." };
   if (!/^[A-Z]{4}0[A-Z0-9]{6}$/i.test(ifscCode)) {
-    return "IFSC code must be 4 letters, followed by 0, then 6 letters or digits.";
+    return { field: "bank_ifsc_code", message: "IFSC code must be 4 letters, followed by 0, then 6 letters or digits." };
   }
-  if (!accountHolder) return "Please enter the account holder name.";
+  if (!accountHolder) {
+    return { field: "bank_account_holder", message: "Please enter the account holder name." };
+  }
   const accountHolderError = getPersonNameValidationError(accountHolder, "Account holder name");
-  if (accountHolderError) return accountHolderError;
+  if (accountHolderError) {
+    return { field: "bank_account_holder", message: accountHolderError };
+  }
   if (name) {
     if (name.length < 2 || name.length > MAX_BANK_NAME_LENGTH) {
-      return `Bank name must be 2 to ${MAX_BANK_NAME_LENGTH} characters.`;
+      return { field: "bank_name", message: `Bank name must be 2 to ${MAX_BANK_NAME_LENGTH} characters.` };
     }
     if (!BANK_NAME_PATTERN.test(name)) {
-      return "Bank name can contain letters, spaces, periods, and hyphens only.";
+      return { field: "bank_name", message: "Bank name can contain letters, spaces, periods, and hyphens only." };
     }
   }
   return null;
+};
+
+export const getBankTransferValidationError = (fields) =>
+  getBankTransferValidationIssue(fields)?.message ?? null;
+
+// Canonical pipeline order for return milestones
+const CANONICAL_TIMELINE_ORDER = [
+  "request_received",
+  "requested",
+  "under_review",
+  "in_review",
+  "review",
+  "approved",
+  "approval",
+  "pickup_assigned",
+  "pickup_scheduled",
+  "item_picked_up",
+  "picked_up",
+  "in_transit",
+  "received_at_hub",
+  "refund_initiated",
+  "refund_processed",
+  "refund_completed",
+  "completed",
+  "rejected",
+  "cancelled",
+];
+
+const getTimelineStatusRank = (status) => {
+  const s = String(status || "").toUpperCase();
+  if (s === "COMPLETED" || s === "DONE" || s === "SUCCESS") return 3;
+  if (s === "CURRENT" || s === "IN_PROGRESS" || s === "PROCESSING") return 2;
+  if (s === "PENDING") return 1;
+  return 0;
+};
+
+export const getReturnTimelineSteps = (timeline) => {
+  if (!timeline || typeof timeline !== "object" || Array.isArray(timeline)) return [];
+
+  const rawEntries = Object.entries(timeline).filter(([, step]) =>
+    step &&
+    typeof step === "object" &&
+    !Array.isArray(step) &&
+    Object.values(step).some((value) =>
+      value != null && (typeof value !== "string" || value.trim() !== "")
+    )
+  );
+
+  // Group pairs of potential duplicate alias keys from backend responses
+  const duplicateGroups = [
+    ["pickup_assigned", "pickup_scheduled"],
+    ["refund_completed", "refund_processed"],
+  ];
+  const omittedKeys = new Set();
+
+  duplicateGroups.forEach(([key1, key2]) => {
+    const entry1 = rawEntries.find(([k]) => k === key1);
+    const entry2 = rawEntries.find(([k]) => k === key2);
+
+    if (entry1 && entry2) {
+      const step1 = entry1[1];
+      const step2 = entry2[1];
+
+      const title1 = String(step1.title || "").trim().toLowerCase();
+      const title2 = String(step2.title || "").trim().toLowerCase();
+
+      // If both steps share the exact same title/description or both are pending aliases without distinct dates
+      const isRedundant =
+        title1 === title2 ||
+        (!step1.date && !step1.time && !step2.date && !step2.time && step1.status === step2.status);
+
+      if (isRedundant) {
+        // Prefer the one with higher progress (COMPLETED > CURRENT > PENDING, or with date/time)
+        const rank1 = getTimelineStatusRank(step1.status) + (step1.date || step1.time ? 0.5 : 0);
+        const rank2 = getTimelineStatusRank(step2.status) + (step2.date || step2.time ? 0.5 : 0);
+
+        if (rank2 > rank1) {
+          omittedKeys.add(key1);
+        } else {
+          omittedKeys.add(key2);
+        }
+      }
+    }
+  });
+
+  const filtered = rawEntries.filter(([k]) => !omittedKeys.has(k));
+
+  // Sort steps according to canonical milestone lifecycle order
+  filtered.sort(([keyA], [keyB]) => {
+    const idxA = CANONICAL_TIMELINE_ORDER.indexOf(keyA);
+    const idxB = CANONICAL_TIMELINE_ORDER.indexOf(keyB);
+    const posA = idxA >= 0 ? idxA : 999;
+    const posB = idxB >= 0 ? idxB : 999;
+    return posA - posB;
+  });
+
+  // Enrich each step with normalized metadata
+  return filtered.map(([key, step], idx) => {
+    const normStatus = String(step.status || "").toUpperCase();
+    const isCompleted = normStatus === "COMPLETED" || normStatus === "DONE" || normStatus === "SUCCESS";
+    const isCurrent = normStatus === "CURRENT" || normStatus === "IN_PROGRESS" || normStatus === "PROCESSING";
+
+    let stepType = "generic";
+    if (key.includes("request") || key.includes("received")) stepType = "request";
+    else if (key.includes("review")) stepType = "review";
+    else if (key.includes("pickup") || key.includes("picked")) stepType = "pickup";
+    else if (key.includes("refund")) stepType = "refund";
+    else if (key.includes("reject") || key.includes("cancel")) stepType = "rejected";
+
+    const enrichedStep = {
+      ...step,
+      key,
+      step_index: idx + 1,
+      type: stepType,
+      status: normStatus || (isCompleted ? "COMPLETED" : isCurrent ? "CURRENT" : "PENDING"),
+      is_completed: isCompleted,
+      is_current: isCurrent,
+      is_pending: !isCompleted && !isCurrent,
+    };
+
+    return [key, enrichedStep];
+  });
 };
 
 // ─── Reason codes → display labels ──────────────────────────────────────────
@@ -93,12 +221,64 @@ export const RETURN_STATUS_CONFIG = {
   NEW:              { label: "Under Review",     bg: "bg-amber-50",   text: "text-amber-700",   border: "border-amber-200",   dot: "bg-amber-400"   },
   PENDING:          { label: "Pending Review",   bg: "bg-amber-50",   text: "text-amber-700",   border: "border-amber-200",   dot: "bg-amber-400"   },
   APPROVED:         { label: "Approved",         bg: "bg-blue-50",    text: "text-blue-700",    border: "border-blue-200",    dot: "bg-blue-500"    },
+  PICKUP_ASSIGNED:  { label: "Pickup Assigned",  bg: "bg-indigo-50",  text: "text-indigo-700",  border: "border-indigo-200",  dot: "bg-indigo-500"  },
   PICKUP_SCHEDULED: { label: "Pickup Scheduled", bg: "bg-indigo-50",  text: "text-indigo-700",  border: "border-indigo-200",  dot: "bg-indigo-500"  },
+  ASSIGNED:         { label: "Pickup Assigned",  bg: "bg-indigo-50",  text: "text-indigo-700",  border: "border-indigo-200",  dot: "bg-indigo-500"  },
   PROCESSING:       { label: "Processing",       bg: "bg-purple-50",  text: "text-purple-700",  border: "border-purple-200",  dot: "bg-purple-500"  },
-  REFUNDED:         { label: "Refunded",         bg: "bg-green-50",   text: "text-green-700",   border: "border-green-200",   dot: "bg-green-500"   },
+  REFUND_COMPLETED: { label: "Refund Completed", bg: "bg-green-50",   text: "text-green-700",   border: "border-green-200",   dot: "bg-green-500"   },
+  REFUNDED:         { label: "Refund Completed", bg: "bg-green-50",   text: "text-green-700",   border: "border-green-200",   dot: "bg-green-500"   },
   REJECTED:         { label: "Rejected",         bg: "bg-red-50",     text: "text-red-700",     border: "border-red-200",     dot: "bg-red-400"     },
   COMPLETED:        { label: "Completed",        bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200", dot: "bg-emerald-500" },
   CANCELLED:        { label: "Cancelled",        bg: "bg-gray-50",    text: "text-gray-600",    border: "border-gray-200",    dot: "bg-gray-400"    },
+};
+
+// ─── Format product variant & unit label (e.g. "200 g", "1 kg") ──────────────
+export const getItemUnitLabel = (item) => {
+  if (!item) return "";
+
+  const variantRaw =
+    item.variant_name ??
+    item.variant?.variant_name ??
+    item.variant?.name ??
+    item.product_variant?.variant_name ??
+    item.product_variant?.name ??
+    (typeof item.variant === "string" ? item.variant : "") ??
+    item.weight ??
+    item.size ??
+    "";
+
+  const unitRaw =
+    item.unit_name ??
+    item.unit ??
+    item.unit_label ??
+    item.unit_title ??
+    item.unit_type ??
+    item.variant?.unit_name ??
+    item.variant?.unit ??
+    item.product_variant?.unit_name ??
+    item.product_variant?.unit ??
+    item.product?.unit_name ??
+    item.product?.unit ??
+    "";
+
+  const variantStr = String(variantRaw).trim();
+  const unitStr = String(unitRaw).trim();
+
+  // If unitStr is generic (like "unit" or "units"), suppress it if variant already provides detail
+  const isGenericUnit = unitStr.toLowerCase() === "unit" || unitStr.toLowerCase() === "units";
+  const cleanUnit = isGenericUnit && variantStr ? "" : unitStr;
+
+  if (variantStr && cleanUnit) {
+    const vLower = variantStr.toLowerCase();
+    const uLower = cleanUnit.toLowerCase();
+    // Avoid duplication like "200 gm gm" or "1 kg kg"
+    if (vLower.endsWith(uLower) || vLower.includes(` ${uLower}`)) {
+      return variantStr;
+    }
+    return `${variantStr} ${cleanUnit}`;
+  }
+
+  return variantStr || cleanUnit || "";
 };
 
 // ─── Normalize a return object from the real API shape ───────────────────────
@@ -115,14 +295,31 @@ const normalizeReturn = (raw = {}) => ({
   order_id:              raw.order?.order_id       ?? raw.order?.id ?? (typeof raw.order === "number" ? raw.order : null) ?? raw.order_id ?? raw.orderId ?? null,
   order_number:          raw.order?.order_number   ?? raw.order_number ?? (raw.order?.order_id ? `#${raw.order.order_id}` : null) ?? (raw.order?.id ? `#${raw.order.id}` : null) ?? (raw.order_id ? `#${raw.order_id}` : "") ?? "",
   // Status — use server's raw status for logic, ui_status for display fallback
-  status:                (raw.status               ?? "UNDER_REVIEW").toUpperCase(),
-  ui_status:             raw.status_label          ?? raw.ui_status             ?? null,
-  status_label:          raw.status_label          ?? raw.ui_status             ?? "Under Review",
+  status:                normalizeReturnStatus(
+                           raw.status ??
+                           raw.return_status ??
+                           raw.status_label ??
+                           raw.ui_status ??
+                           raw.state
+                         ),
+  ui_status:             raw.status_label          ?? raw.ui_status             ?? raw.status ?? null,
+  status_label:          raw.status_label          ?? raw.ui_status             ?? raw.status ?? null,
   // Return meta
-  return_type:           raw.return_type           ?? "REFUND",
-  return_type_label:     raw.return_type_label     ?? "Return & Refund",
+  return_type:           raw.return_type           ?? null,
+  return_type_label:     raw.return_type_label     ?? null,
   // reasons is [{code, label}] — normalise to both formats for easy use
-  reasons:               Array.isArray(raw.reasons) ? raw.reasons : [],
+  reasons:               Array.isArray(raw.reasons)
+                           ? raw.reasons.map((r) => {
+                               const code = r?.code ?? (typeof r === "string" ? r : "");
+                               const rawLabel = r?.label ?? "";
+                               const label =
+                                 RETURN_REASON_CODES[code] ||
+                                 (rawLabel && rawLabel !== code ? rawLabel : RETURN_REASON_CODES[rawLabel]) ||
+                                 rawLabel ||
+                                 code;
+                               return { code, label };
+                             })
+                           : [],
   reason_codes:          Array.isArray(raw.reasons)
                            ? raw.reasons.map((r) => r.code)
                            : (Array.isArray(raw.reason_codes) ? raw.reason_codes : []),
@@ -134,12 +331,21 @@ const normalizeReturn = (raw = {}) => ({
   timeline:              raw.timeline              ?? null,
   current_status_info:   raw.current_status_info   ?? null,
   // Dates
-  created_at:            raw.requested_on          ?? raw.requested_at          ?? raw.created_at ?? new Date().toISOString(),
+  created_at:            raw.requested_on          ?? raw.requested_at          ?? raw.created_at ?? null,
   updated_at:            raw.updated_at             ?? raw.processed_at ?? null,
   // Product-level details from return request responses.
-  return_items:          Array.isArray(raw.items) ? raw.items : (Array.isArray(raw.return_items) ? raw.return_items : []),
+  return_items:          (Array.isArray(raw.items) ? raw.items : (Array.isArray(raw.return_items) ? raw.return_items : [])).map((item) => ({
+                           ...item,
+                           quantity: parseFloat(item.quantity) || item.quantity || 1,
+                         })),
   items_to_be_returned:  raw.items_to_be_returned ?? (Array.isArray(raw.items)
-    ? raw.items.map((item) => `${item.product_name ?? item.name ?? item.product?.name ?? "Product"} (x${item.quantity ?? 1})`).join(", ")
+    ? raw.items
+        .map((item) => {
+          const name = item.product_name ?? item.name ?? item.product?.name;
+          return name ? `${name}${item.quantity != null ? ` (x${item.quantity})` : ""}` : null;
+        })
+        .filter(Boolean)
+        .join(", ")
     : null),
   // Images
   images: (raw.images ?? []).map((img) =>
@@ -148,6 +354,93 @@ const normalizeReturn = (raw = {}) => ({
       : { ...img, url: buildAssetUrl(img.url ?? img.path) }
   ),
 });
+
+export const normalizeReturnStatus = (value) => {
+  const status = String(value ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, "_");
+
+  if (["NEW", "PENDING", "IN_REVIEW", "UNDER_REVIEW"].includes(status)) {
+    return "UNDER_REVIEW";
+  }
+  if (
+    [
+      "ASSIGNED",
+      "PICKUP_ASSIGNED",
+      "PICKUPED",
+      "PICKED_UP",
+      "PICKUP_SCHEDULE",
+      "PICKUP_SCHEDULED",
+    ].includes(status)
+  ) {
+    return "PICKUP_ASSIGNED";
+  }
+  if (["APPROVED", "ACCEPT", "ACCEPTED"].includes(status)) {
+    return "APPROVED";
+  }
+  if (
+    [
+      "PROCESSING",
+      "IN_PROGRESS",
+      "IN_TRANSIT",
+      "RECEIVED_AT_HUB",
+    ].includes(status)
+  ) {
+    return "PROCESSING";
+  }
+  if (
+    [
+      "DECLINED",
+      "REJECT",
+      "REJECTED",
+      "CANCELLED",
+      "CANCELED",
+    ].includes(status)
+  ) {
+    return "REJECTED";
+  }
+  if (
+    [
+      "REFUND_COMPLETED",
+      "REFUND_PROCESSED",
+      "REFUNDED",
+      "COMPLETED",
+    ].includes(status)
+  ) {
+    return "REFUND_COMPLETED";
+  }
+  return status;
+};
+
+export const matchReturnStatus = (itemStatus, filterId) => {
+  if (!filterId || filterId === "ALL") return true;
+
+  const s = normalizeReturnStatus(itemStatus);
+  const f = normalizeReturnStatus(filterId);
+
+  // Group alias: pickup
+  const isPickup = (val) =>
+    ["PICKUP_ASSIGNED", "PICKUP_SCHEDULED"].includes(val);
+  if (isPickup(f) && isPickup(s)) return true;
+
+  // Group alias: refund
+  const isRefund = (val) =>
+    ["REFUND_COMPLETED", "REFUNDED"].includes(val);
+  if (isRefund(f) && isRefund(s)) return true;
+
+  // Group alias: review
+  const isReview = (val) =>
+    ["UNDER_REVIEW", "PENDING", "NEW", "IN_REVIEW"].includes(val);
+  if (isReview(f) && isReview(s)) return true;
+
+  // Group alias: rejected
+  const isRejected = (val) =>
+    ["REJECTED", "DECLINED", "CANCELLED", "CANCELED"].includes(val);
+  if (isRejected(f) && isRejected(s)) return true;
+
+  return s === f;
+};
 
 // ─── multipart/form-data fetch ───────────────────────────────────────────────
 // Use multipart only for requests that contain uploaded images.
@@ -182,13 +475,18 @@ export const createReturnsSlice = (set, get) => ({
   clearReturnsError: ()       => set({ returns_error: null }),
 
   // ── 1. List all returns (paginated) ────────────────────────────────────────
-  // GET /api/v1/customer/returns?page=1&limit=10[&status=PENDING]
-  fetchReturns: async ({ page = 1, limit = 10, status } = {}) => {
-    set({ returns_loading: true, returns_error: null });
+  // GET /api/v1/customer/returns?page=1&limit=100
+  fetchReturns: async ({ page = 1, limit = 100, status, silent = false } = {}) => {
+    if (!silent) set({ returns_loading: true, returns_error: null });
     try {
+      if (status !== undefined) {
+        set({ returns_filter: status });
+      }
+
+      // Always fetch all returns with requested limit.
+      // We do not append status query param because backend does not support ?status=
+      // and returns empty array, which previously wiped out the customer's return list.
       const params = new URLSearchParams({ page, limit });
-      const currentFilter = status ?? get().returns_filter;
-      if (currentFilter && currentFilter !== "ALL") params.set("status", currentFilter);
 
       const json    = await apiFetch(`api/v1/customer/returns?${params}`);
       // Real API shape: { data: { returns: [...], total, page, limit } }

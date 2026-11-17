@@ -66,6 +66,21 @@ const CheckoutPage = () => {
 
   const activeItems = buyNowItem ? [buyNowItem] : cart;
 
+  // MRP total, Selling Price total, and item-level discount total
+  const mrpTotal = (activeItems || []).reduce((sum, item) => {
+    const mrp = parseFloat(item.originalPrice ?? item.original_price ?? 0);
+    const sp  = parseFloat(item.price ?? item.discount_price ?? 0);
+    const qty = parseInt(item.quantity || 1, 10);
+    return sum + (mrp > 0 ? mrp : sp) * qty;
+  }, 0);
+  const sellingPriceTotal = (activeItems || []).reduce((sum, item) => {
+    const sp  = parseFloat(item.price ?? item.discount_price ?? 0);
+    const qty = parseInt(item.quantity || 1, 10);
+    return sum + sp * qty;
+  }, 0);
+  const itemDiscountTotal =
+    mrpTotal > sellingPriceTotal ? +(mrpTotal - sellingPriceTotal).toFixed(2) : 0;
+
   const [selectedAddressId, setSelectedAddressId] = useState(
     locationState.selectedAddressId || selected_address_id || null
   );
@@ -76,14 +91,15 @@ const CheckoutPage = () => {
   const activeTotalAmount = parseFloat(cart_meta?.total_amount ?? 0);
 
   const [paymentMethod, setPaymentMethod] = useState("");
-  const [useWallet, setUseWallet] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState(null);
   const [orderError, setOrderError] = useState(null);
   const isSubmitting = useRef(false); // guard against double-submit
 
-  // Wallet balance helpers
   const walletBalance = parseFloat(wallet?.balance ?? 0);
-  const walletDiscount = useWallet ? Math.min(walletBalance, activeTotalAmount) : 0;
+  const walletSelectedAsPayment = paymentMethod === "WALLET";
+  const walletDiscount = walletSelectedAsPayment
+    ? Math.min(walletBalance, activeTotalAmount)
+    : 0;
   const payableTotal = Math.max(0, activeTotalAmount - walletDiscount);
 
   // Auto-clear error banner after 5 seconds
@@ -234,15 +250,35 @@ const CheckoutPage = () => {
 
     if (existingItems.length > 0) {
       enrichedItems = existingItems.map((oi) => {
-        const matched = activeItems.find(
+        const productItems = activeItems.filter(
           (ai) => String(ai.product_id ?? ai.id) === String(oi.product_id ?? oi.id)
         );
+        const orderVariantId =
+          oi.product_variant_id ??
+          oi.variant_id ??
+          oi.variant?.product_variant_id ??
+          oi.variant?.variant_id ??
+          oi.variant?.id;
+        const matched = orderVariantId != null
+          ? productItems.find((ai) =>
+              String(
+                ai.product_variant_id ??
+                ai.variant_id ??
+                ai.variant?.product_variant_id ??
+                ai.variant?.variant_id ??
+                ai.variant?.id
+              ) === String(orderVariantId)
+            ) || (productItems.length === 1 ? productItems[0] : null)
+          : productItems.length === 1
+            ? productItems[0]
+            : null;
         return {
           ...oi,
           product_image: oi.product_image || oi.image || oi.image1 || matched?.image || matched?.product_image || matched?.image1,
           image: oi.image || oi.product_image || oi.image1 || matched?.image || matched?.product_image || matched?.image1,
           product_name: oi.product_name || oi.name || matched?.name,
           variant_name: oi.variant_name || oi.variant || matched?.variant,
+          variant: matched?.variant || oi.variant,
           unit_name: oi.unit_name || oi.variant_unit || oi.unit || matched?.unit_name || matched?.unit || matched?.variant_unit,
           variant_unit: oi.variant_unit || oi.unit_name || oi.unit || matched?.variant_unit || matched?.unit_name || matched?.unit,
           original_price: oi.original_price || matched?.originalPrice,
@@ -253,6 +289,7 @@ const CheckoutPage = () => {
         product_id: ai.product_id ?? ai.id,
         product_name: ai.name ?? ai.product_name,
         variant_name: ai.variant ?? ai.variant_name,
+        variant: ai.variant,
         unit_name: ai.unit_name ?? ai.unit ?? ai.variant_unit,
         variant_unit: ai.variant_unit ?? ai.unit_name ?? ai.unit,
         quantity: ai.quantity ?? 1,
@@ -425,6 +462,14 @@ const CheckoutPage = () => {
       return;
     }
 
+    if (paymentMethod === "WALLET" && walletBalance < activeTotalAmount) {
+      const message = "Your wallet balance is not enough to pay for this order.";
+      setOrderError(message);
+      toast.error(message, { id: "checkout-wallet-insufficient" });
+      isSubmitting.current = false;
+      return;
+    }
+
     if (pincodeStatus === "checking") {
       toast("Verifying delivery availability for your pincode, please wait…", { id: "checkout-pincode-checking", icon: "⏳" });
       isSubmitting.current = false;
@@ -460,12 +505,12 @@ const CheckoutPage = () => {
         delivery_slot_id: isScheduled && selectedTimeSlotId != null ? Number(selectedTimeSlotId) : null,
         delivery_slot_name: isScheduled && selectedTimeSlot ? selectedTimeSlot : null,
         notes: notes.trim(),
-        use_wallet: useWallet && walletBalance > 0,
+        use_wallet: walletSelectedAsPayment && walletBalance > 0,
         coupon_code: buyNowItem ? null : (cart_meta?.applied_coupon?.coupon_code ?? cart_meta?.applied_coupon?.code ?? null),
         buyNowItem: buyNowItem ?? null,
       });
 
-      if (paymentMethod !== "COD" && result.payment_session_id) {
+      if (paymentMethod !== "COD" && paymentMethod !== "WALLET" && result.payment_session_id) {
         setPaymentSession(result.payment_session_id, result.cashfree_order_id);
         try {
           const verifiedOrder = await openCashfree(result.payment_session_id, result.order);
@@ -598,42 +643,10 @@ const CheckoutPage = () => {
             couponCode={cart_meta?.applied_coupon?.coupon_code ?? cart_meta?.applied_coupon?.code}
             walletDiscount={walletDiscount}
             totalAmount={payableTotal}
+            mrpTotal={mrpTotal}
+            sellingPriceTotal={sellingPriceTotal}
+            discountAmount={itemDiscountTotal}
           />
-
-          {/* Wallet Toggle */}
-          {walletBalance > 0 && (
-            <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-xl">👛</span>
-                  <div>
-                    <p className="text-sm font-bold text-gray-900">Use Wallet Balance</p>
-                    <p className="text-xs text-gray-500">
-                      Available: <span className="font-semibold text-[#046a38]">₹{walletBalance.toFixed(2)}</span>
-                      {useWallet && walletDiscount > 0 && (
-                        <span className="ml-2 text-[#046a38]">— ₹{walletDiscount.toFixed(2)} will be deducted</span>
-                      )}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  id="wallet-toggle"
-                  type="button"
-                  onClick={() => setUseWallet((v) => !v)}
-                  aria-pressed={useWallet}
-                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none ${
-                    useWallet ? 'bg-[#046a38]' : 'bg-gray-300'
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
-                      useWallet ? 'translate-x-6' : 'translate-x-1'
-                    }`}
-                  />
-                </button>
-              </div>
-            </div>
-          )}
 
           {/* Optional Delivery Instructions / Notes */}
           <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -659,6 +672,7 @@ const CheckoutPage = () => {
           <CheckoutPaymentMethods
             paymentMethod={paymentMethod}
             onSelectPaymentMethod={setPaymentMethod}
+            walletBalance={walletBalance}
           />
         </div>
 

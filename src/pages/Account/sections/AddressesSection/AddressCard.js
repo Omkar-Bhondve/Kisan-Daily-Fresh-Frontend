@@ -102,6 +102,11 @@ const AddressCard = ({ address, onEdit, onDelete, onMakeDefault }) => {
             {[address.city, address.state].filter(Boolean).join(', ')}
             {address.pincode ? ` — ${address.pincode}` : ''}
           </p>
+          {(address.gstin || address.gst_number) && (
+            <p className="mt-1 text-[11px] font-medium text-gray-500">
+              GSTIN: {address.gstin || address.gst_number}
+            </p>
+          )}
 
           {isLong && (
             <button

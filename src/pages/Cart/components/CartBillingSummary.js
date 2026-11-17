@@ -1,5 +1,5 @@
 import React from "react";
-import { FaReceipt, FaTruck, FaTag, FaMapMarkerAlt } from "react-icons/fa";
+import { FaReceipt, FaTruck, FaTag } from "react-icons/fa";
 
 const fmt = (n) => `₹${Number(n || 0).toFixed(2)}`;
 
@@ -7,35 +7,42 @@ const CartBillingSummary = ({
   subtotal = 0,
   taxAmount = 0,
   deliveryFee = 0,
+  deliveryOptionSelected = false,
   discountAmount = 0,
   appliedCoupon = null,
-  totalAmount = 0,
+  totalAmount = null,
   freeDeliveryMinAmount = 0,
   amountNeededForFreeDelivery = 0,
-  appliedLocation = null,
-  appliedPincode = null,
   totalItems = 0,
   totalQuantity = 0,
+  mrpTotal = 0,
+  sellingPriceTotal = 0,
+  itemDiscountTotal = 0,
 }) => {
-  const effectiveTotalAmount = totalAmount || subtotal + taxAmount + deliveryFee;
+  const effectiveTotalAmount = totalAmount ?? subtotal + taxAmount + deliveryFee;
 
   // Free delivery progress
   const freeDeliveryThreshold = freeDeliveryMinAmount > 0 ? freeDeliveryMinAmount : 0;
   const amountNeeded = amountNeededForFreeDelivery > 0 ? amountNeededForFreeDelivery : 0;
-  const showFreeDeliveryProgress = freeDeliveryThreshold > 0 && deliveryFee > 0;
+  const showFreeDeliveryProgress =
+    deliveryOptionSelected && freeDeliveryThreshold > 0 && deliveryFee > 0;
   const progressPct = showFreeDeliveryProgress
     ? Math.min(100, ((freeDeliveryThreshold - amountNeeded) / freeDeliveryThreshold) * 100)
     : 0;
 
-  // Total savings (item discounts)
-  const totalSavings = discountAmount;
+  // Price resolution
+  const displaySellingPrice = sellingPriceTotal > 0 ? sellingPriceTotal : parseFloat(subtotal || 0);
+  const displayMrp = mrpTotal > 0 ? mrpTotal : displaySellingPrice;
+  const effectiveItemDiscount =
+    itemDiscountTotal > 0 ? itemDiscountTotal : Math.max(0, displayMrp - displaySellingPrice);
 
-  // Location display
-  const locationStr = appliedLocation
-    ? [appliedLocation.area_name, appliedLocation.city_name, appliedLocation.state]
-        .filter(Boolean)
-        .join(", ")
-    : appliedPincode || null;
+  // Coupon-only discount = total API discount minus item-level discount
+  const couponDiscount = appliedCoupon
+    ? parseFloat(appliedCoupon.discount_amount ?? discountAmount ?? 0)
+    : Math.max(0, parseFloat(discountAmount) - effectiveItemDiscount);
+
+  // Total savings shown in the callout
+  const totalSavings = effectiveItemDiscount + couponDiscount;
 
   return (
     <div className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
@@ -54,22 +61,45 @@ const CartBillingSummary = ({
       </div>
 
       <div className="p-4 space-y-2.5 text-sm text-gray-700">
-        {/* Subtotal */}
+        {/* MRP */}
         <div className="flex justify-between items-center">
-          <span className="text-gray-600">Subtotal (MRP)</span>
-          <span className="font-semibold text-gray-900">{fmt(subtotal)}</span>
+          <span className="text-gray-600">MRP</span>
+          <span
+            className={`font-semibold ${
+              effectiveItemDiscount > 0 ? "text-gray-400 line-through" : "text-gray-900"
+            }`}
+          >
+            {fmt(displayMrp)}
+          </span>
         </div>
 
-        {/* Coupon / Discount savings */}
-        {totalSavings > 0 && (
+        {/* Selling Price */}
+        <div className="flex justify-between items-center">
+          <span className="text-gray-600">Selling Price</span>
+          <span className="font-semibold text-gray-900">{fmt(displaySellingPrice)}</span>
+        </div>
+
+        {/* Discount Amount */}
+        <div className="flex justify-between items-center font-semibold text-emerald-700">
+          <span className="flex items-center gap-1.5">
+            <FaTag className="h-3 w-3" />
+            Discount Amount
+          </span>
+          <span>
+            {effectiveItemDiscount > 0 ? `− ${fmt(effectiveItemDiscount)}` : fmt(0)}
+          </span>
+        </div>
+
+        {/* Coupon discount */}
+        {couponDiscount > 0 && (
           <div className="flex justify-between items-center font-semibold text-emerald-700">
             <span className="flex items-center gap-1.5">
               <FaTag className="h-3 w-3" />
               {appliedCoupon?.coupon_code
                 ? `Coupon (${appliedCoupon.coupon_code})`
-                : "Discount Savings"}
+                : "Coupon Savings"}
             </span>
-            <span>− {fmt(totalSavings)}</span>
+            <span>− {fmt(couponDiscount)}</span>
           </div>
         )}
 
@@ -82,15 +112,17 @@ const CartBillingSummary = ({
         </div>
 
         {/* Delivery Fee */}
-        <div className="flex justify-between items-center">
-          <span className="flex items-center gap-1.5 text-gray-600">
-            <FaTruck className="h-3 w-3 text-gray-400" />
-            Delivery Fee
-          </span>
-          <span className={`font-semibold ${deliveryFee === 0 ? "text-emerald-600" : "text-gray-900"}`}>
-            {deliveryFee === 0 ? "FREE" : `+ ${fmt(deliveryFee)}`}
-          </span>
-        </div>
+        {deliveryOptionSelected && (
+          <div className="flex justify-between items-center">
+            <span className="flex items-center gap-1.5 text-gray-600">
+              <FaTruck className="h-3 w-3 text-gray-400" />
+              Delivery Fee
+            </span>
+            <span className={`font-semibold ${deliveryFee === 0 ? "text-emerald-600" : "text-gray-900"}`}>
+              {deliveryFee === 0 ? "FREE" : `+ ${fmt(deliveryFee)}`}
+            </span>
+          </div>
+        )}
 
         {/* Divider */}
         <div className="border-t border-dashed border-gray-200 pt-2.5 mt-1" />
@@ -136,18 +168,6 @@ const CartBillingSummary = ({
             <p className="text-[10px] text-blue-500">
               Free delivery on orders above {fmt(freeDeliveryThreshold)}
             </p>
-          </div>
-        )}
-
-        {/* Applied location */}
-        {locationStr && (
-          <div className="flex items-center gap-2 rounded-lg bg-gray-50 border border-gray-100 px-3 py-2 text-xs text-gray-500 mt-1">
-            <FaMapMarkerAlt className="h-3 w-3 text-emerald-500 shrink-0" />
-            <span>
-              Delivering to:{" "}
-              <span className="font-semibold text-gray-700">{locationStr}</span>
-              {appliedPincode ? ` - ${appliedPincode}` : ""}
-            </span>
           </div>
         )}
       </div>

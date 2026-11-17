@@ -16,6 +16,7 @@ import LocalShippingOutlinedIcon from "@mui/icons-material/LocalShippingOutlined
 import LogoutOutlinedIcon from "@mui/icons-material/LogoutOutlined";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import StarBorderOutlinedIcon from "@mui/icons-material/StarBorderOutlined";
 
 const MENU_ITEMS = [
   { label: "My Account", Icon: PersonOutlinedIcon, path: "/account/profile" },
@@ -39,6 +40,11 @@ const MENU_ITEMS = [
     label: "Subscription",
     Icon: AutorenewOutlinedIcon,
     path: "/account/subscriptions",
+  },
+  {
+    label: "My Reviews",
+    Icon: StarBorderOutlinedIcon,
+    path: "/account/reviews",
   },
   {
     label: "Referral",

@@ -78,8 +78,8 @@ export const createProductDetailSlice = (set, get) => ({
     // Use the same active pincode passed to all other APIs (userLocation / selected location)
     const activePin = getActivePincode(get());
     const resolvedPincode =
-      (explicitPincode ? String(explicitPincode).trim() : null) ||
       (activePin ? String(activePin).trim() : null) ||
+      (explicitPincode ? String(explicitPincode).trim() : null) ||
       (get().userLocation?.pincode ? String(get().userLocation.pincode).trim() : null) ||
       '';
 

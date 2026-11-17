@@ -182,6 +182,7 @@ const DEFAULT_CONFIG = {
     { qty_id: 3, label: "2 Litres", value: "2.00", unit: "litre", is_custom: false },
     { qty_id: 5, label: "3 Litres", value: "3.00", unit: "litre", is_custom: false },
   ],
+  quantity_limits: null,
   frequencies: [
     { freq_id: 1, label: "Daily", freq_key: "daily" },
     { freq_id: 2, label: "Alternate Day", freq_key: "alternate_day" },
@@ -277,6 +278,7 @@ export const createSubscriptionsSlice = (set, get) => ({
         products: mergedProducts,
         plans: asArray(raw.plans).length ? raw.plans : DEFAULT_CONFIG.plans,
         quantities: asArray(raw.quantities).length ? raw.quantities : DEFAULT_CONFIG.quantities,
+        quantity_limits: raw.quantity_limits ?? null,
         frequencies: asArray(raw.frequencies).length ? raw.frequencies : DEFAULT_CONFIG.frequencies,
         delivery_slots: asArray(raw.delivery_slots).length ? raw.delivery_slots : DEFAULT_CONFIG.delivery_slots,
         payment_methods: asArray(raw.payment_methods).length ? raw.payment_methods : DEFAULT_CONFIG.payment_methods,

@@ -15,27 +15,21 @@ import NotificationsNoneOutlinedIcon from "@mui/icons-material/NotificationsNone
 import HelpOutlineOutlinedIcon from "@mui/icons-material/HelpOutlineOutlined";
 import LogoutOutlinedIcon from "@mui/icons-material/LogoutOutlined";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
+import StarBorderOutlinedIcon from "@mui/icons-material/StarBorderOutlined";
 
 const NAV_ITEMS = [
-  { label: "My Account", path: "profile", icon: PersonOutlinedIcon },
-  { label: "My Orders", path: "orders", icon: ShoppingBagOutlinedIcon },
-  { label: "Returns & Refunds", path: "returns", fullPath: "/returns", icon: UndoOutlinedIcon },
-  { label: "Track Order", path: "track", icon: LocalShippingOutlinedIcon },
-  { label: "My Wishlist", path: "wishlist", icon: FavoriteBorderIcon },
-  {
-    label: "Subscriptions",
-    path: "subscriptions",
-    icon: AutorenewOutlinedIcon,
-  },
-  { label: "Referral", path: "referral", icon: CardGiftcardOutlinedIcon },
-  { label: "Wallet", path: "wallet", icon: AccountBalanceWalletOutlinedIcon },
-  { label: "My Address", path: "addresses", icon: LocationOnOutlinedIcon },
-  {
-    label: "Notifications",
-    path: "notifications",
-    icon: NotificationsNoneOutlinedIcon,
-  },
-  { label: "Help & Support", path: "help", icon: HelpOutlineOutlinedIcon },
+  { label: "My Account",        path: "profile",       icon: PersonOutlinedIcon              },
+  { label: "My Orders",         path: "orders",        icon: ShoppingBagOutlinedIcon         },
+  { label: "Returns & Refunds", path: "returns",       fullPath: "/returns", icon: UndoOutlinedIcon },
+  { label: "Track Order",       path: "track",         icon: LocalShippingOutlinedIcon       },
+  { label: "My Wishlist",       path: "wishlist",      icon: FavoriteBorderIcon              },
+  { label: "Subscriptions",     path: "subscriptions", icon: AutorenewOutlinedIcon           },
+  { label: "My Reviews",        path: "reviews",       icon: StarBorderOutlinedIcon          },
+  { label: "Referral",          path: "referral",      icon: CardGiftcardOutlinedIcon        },
+  { label: "Wallet",            path: "wallet",        icon: AccountBalanceWalletOutlinedIcon},
+  { label: "My Address",        path: "addresses",     icon: LocationOnOutlinedIcon          },
+  { label: "Notifications",     path: "notifications", icon: NotificationsNoneOutlinedIcon   },
+  { label: "Help & Support",    path: "help",          icon: HelpOutlineOutlinedIcon         },
 ];
 
 const AccountPage = () => {

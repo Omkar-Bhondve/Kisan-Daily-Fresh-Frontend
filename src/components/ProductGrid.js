@@ -42,8 +42,7 @@ const ProductGrid = () => {
   const loadMoreTimerRef = useRef(null);
 
   const navigate = useNavigate();
-  const userLocation = useStore((s) => s.userLocation);
-  const activePincode = userLocation?.pincode || getActivePincode();
+  const activePincode = useStore((s) => getActivePincode(s));
 
   useEffect(() => {
     let alive = true;

@@ -29,6 +29,9 @@ const normalizeAddressPayload = (addressData = {}) => {
     is_default: Boolean(addressData.is_default),
   };
 
+  const gstNumber = String(addressData.gst_number ?? addressData.gstin ?? "").trim().toUpperCase();
+  payload.gst_number = gstNumber || null;
+
   if (addressData.name?.trim())         payload.name         = addressData.name.trim();
   if (addressData.email?.trim())        payload.email        = addressData.email.trim();
   if (addressData.address_type?.trim()) payload.address_type = addressData.address_type.trim();
@@ -73,6 +76,8 @@ const normalizeAddress = (address = {}) => {
     city: address.city || "",
     state: address.state || "",
     pincode: address.pincode || "",
+    gst_number: address.gst_number ?? address.gstin ?? null,
+    gstin: address.gst_number ?? address.gstin ?? "",
     latitude: parseNumber(address.latitude),
     longitude: parseNumber(address.longitude),
     is_default: Boolean(address.is_default),

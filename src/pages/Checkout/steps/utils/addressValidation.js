@@ -1,4 +1,4 @@
-export const MAX_ADDRESS_LENGTH = 150;
+export const MAX_ADDRESS_LENGTH = 100;
 export const MAX_NAME_LENGTH = 30;
 
 export const rules = {
@@ -126,5 +126,6 @@ export const EMPTY_ADDR = {
   pincode: "",
   latitude: "",
   longitude: "",
+  gstin: "",
   is_default: false,
 };

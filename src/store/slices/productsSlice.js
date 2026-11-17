@@ -47,7 +47,7 @@ export const createProductsSlice = (set, get) => ({
 
       // Attach location context — pass pincode to catalog endpoint
       const loc = location || {};
-      const resolvedPin = loc.pincode || getActivePincode(get());
+      const resolvedPin = getActivePincode(get()) || loc.pincode;
       if (resolvedPin) {
         params.set('pincode', String(resolvedPin));
       }

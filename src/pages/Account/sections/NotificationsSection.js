@@ -5,6 +5,7 @@ import DoneAllIcon from "@mui/icons-material/DoneAll";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import ArrowForwardIosIcon from "@mui/icons-material/ArrowForwardIos";
 import useStore from "../../../store/useStore";
+import { getNotificationDestination } from "../../../utils/notificationNavigation";
 
 /* ──────────────────────────────────────────────────────────────
    Helpers
@@ -78,6 +79,9 @@ const COLOR_MAP = {
 };
 
 const detectType = (notification) => {
+  const category = String(notification.category ?? notification.type ?? "").toLowerCase();
+  if (category === "payment" || category === "refund") return "payment";
+  if (["order", "delivery", "promo", "stock"].includes(category)) return category;
   const text = `${notification.type ?? ""} ${notification.title ?? ""} ${notification.message ?? ""}`.toLowerCase();
   if (/order|shipped|dispatch/.test(text)) return "order";
   if (/payment|paid|refund|cashfree/.test(text)) return "payment";
@@ -99,17 +103,31 @@ const NotificationCard = ({ notification, onRead }) => {
 
   const handleCardClick = () => {
     if (isUnread) onRead(notification.id);
-    if (type === "order" || type === "delivery") {
-      navigate("/account/orders");
-    } else if (type === "promo") {
-      navigate("/products");
+    const destination = getNotificationDestination(notification);
+    if (destination) {
+      if (/^https?:\/\//i.test(destination)) {
+        window.location.assign(destination);
+      } else {
+        navigate(destination);
+      }
+      return;
     }
+    navigate(`/account/notifications/${encodeURIComponent(notification.id)}`, {
+      state: { notification },
+    });
   };
 
   return (
     <div
-      role="listitem"
+      role="button"
+      tabIndex={0}
       onClick={handleCardClick}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          handleCardClick();
+        }
+      }}
       className={`
         group relative flex items-start gap-3 sm:gap-4 p-3.5 sm:p-4 transition-all duration-150 cursor-pointer
         ${isUnread ? `${colors.bg} border-l-4 ${colors.border}` : "bg-white border-l-4 border-l-transparent"}
@@ -242,11 +260,11 @@ const NotificationsSection = () => {
     return true;
   });
 
-  const unreadCount = serverNotifications.filter((n) => !n.is_read).length;
-  const hasMore =
-    serverNotifications_meta
-      ? page < serverNotifications_meta.total_pages
-      : false;
+  const unreadCount = serverNotifications_meta?.unread_in_scope ??
+    serverNotifications.filter((n) => !n.is_read).length;
+  const hasMore = serverNotifications_meta
+    ? serverNotifications_meta.has_more ?? page < serverNotifications_meta.total_pages
+    : false;
 
   return (
     <div className="font-sans">

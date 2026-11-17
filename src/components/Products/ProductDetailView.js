@@ -20,10 +20,11 @@ const ProductDetailView = ({
   cartLoading,
   isAuthenticated,
   openAuthModal,
+  onScrollToReviews = null,
 }) => {
   const navigate = useNavigate();
   const { incrementItem, decrementItem, fetchProductDetail } = useStore();
-  const defaultPincode = getActivePincode(useStore.getState()) || "";
+  const defaultPincode = useStore((state) => getActivePincode(state) || "");
   const [selectedVariant, setSelectedVariant] = useState(() => {
     // Lazy initializer: runs ONCE before the first render.
     // If this product is already in the cart, start with the variant that is
@@ -385,7 +386,12 @@ const ProductDetailView = ({
           </div>
 
           {/* Ratings */}
-          <StarRating rating={product.rating || 4.5} count={product.reviews_count || 128} />
+          <StarRating
+            rating={product.rating || 4.5}
+            count={product.reviews_count || 128}
+            ratingSummary={product.rating_summary ?? null}
+            onScrollToReviews={onScrollToReviews}
+          />
 
           {productCoupons.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-2" aria-label="Available product offers">

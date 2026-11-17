@@ -9,7 +9,7 @@ import {
   mapFrequencies,
   mapPaymentMethods,
   mapPlans,
-  mapQuantities,
+  normalizeQuantityLimits,
 } from "./Account/sections/subscriptions/subscriptionUtils";
 
 const SubscriptionStartPage = () => {
@@ -83,7 +83,7 @@ const SubscriptionStartPage = () => {
       products={subscription_products}
       addresses={user_addresses}
       plans={mapPlans(subscription_config?.plans || [])}
-      quantityOptions={mapQuantities(subscription_config?.quantities || [])}
+      quantityLimits={normalizeQuantityLimits(subscription_config?.quantity_limits || {})}
       frequencies={mapFrequencies(subscription_config?.frequencies || [])}
       deliverySlots={mapDeliverySlots(subscription_config?.delivery_slots || [])}
       paymentMethods={mapPaymentMethods(subscription_config?.payment_methods || [])}

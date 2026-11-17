@@ -1,5 +1,5 @@
 import React from "react";
-import { FaLock, FaUniversity } from "react-icons/fa";
+import { FaLock, FaUniversity, FaWallet } from "react-icons/fa";
 import {
   PhonePeLogo,
   GooglePayLogo,
@@ -13,6 +13,7 @@ import {
 const CheckoutPaymentMethods = ({
   paymentMethod = "",
   onSelectPaymentMethod,
+  walletBalance = 0,
 }) => {
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -170,6 +171,33 @@ const CheckoutPaymentMethods = ({
             </div>
 
             <CodLogo />
+          </div>
+        </div>
+
+        {/* Option 5: Wallet */}
+        <div
+          onClick={() => onSelectPaymentMethod("WALLET")}
+          className={`cursor-pointer rounded-xl border p-4 transition-all ${
+            paymentMethod === "WALLET"
+              ? "border-2 border-[#046a38] bg-emerald-50/20 shadow-sm"
+              : "border-gray-200 bg-white hover:border-gray-300"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                paymentMethod === "WALLET" ? "border-[#046a38]" : "border-gray-400"
+              }`}>
+                {paymentMethod === "WALLET" && <div className="h-2 w-2 rounded-full bg-[#046a38]" />}
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-gray-900">Wallet</h3>
+                <p className="mt-0.5 text-xs text-gray-500">
+                  Available balance: ₹{Number(walletBalance || 0).toFixed(2)}
+                </p>
+              </div>
+            </div>
+            <FaWallet className="h-5 w-5 shrink-0 text-[#046a38]" />
           </div>
         </div>
       </div>

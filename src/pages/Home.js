@@ -6,7 +6,7 @@ import BannerCarouselMobile from "../components/BannerCarouselMobile";
 import TopPriorityProducts from "../components/Products/TopPriorityProducts";
 import Categories from "../components/Categories";
 import ProductGrid from "../components/ProductGrid";
-import Testimonials from "../components/Testimonials";
+import FeaturedReviews from "../components/FeaturedReviews";
 import WhyChooseUs from "../components/WhyChooseUs";
 import useStore from "../store/useStore";
 
@@ -104,7 +104,8 @@ const Home = () => {
       </Reveal>
 
       <Reveal delay={0.05}>
-        <Testimonials />
+        {/* FeaturedReviews fetches live data from API; falls back to nothing if empty */}
+        <FeaturedReviews />
       </Reveal>
     </>
   );

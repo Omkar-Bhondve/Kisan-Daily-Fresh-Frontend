@@ -221,7 +221,7 @@ export const buildSingleInvoiceHtml = (order) => {
 
   const deliveryType = (order.delivery_type ?? "EXPRESS").toUpperCase();
   const deliveryOption = deliveryType === "EXPRESS"
-    ? "Express Delivery (Within 30 Min)"
+    ? "Express Delivery"
     : (deliveryType === "SCHEDULED" ? "Scheduled Delivery" : "Standard Delivery");
 
   const deliveryTime = order.delivery_slot || order.delivery_time || order.time_slot || order.delivery_slot_name || "";

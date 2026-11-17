@@ -155,6 +155,12 @@ const normalizeItem = (item, fallback = null) => {
     item_total: parseFloat(item.item_total ?? item.total_price ?? 0),
     quantity:   parseInt(item.quantity ?? item.qty ?? 1, 10),
     variant:    variantLabel,
+    // Per-item discount/savings fields from the API
+    discount_amount:      parseFloat(item.discount_amount ?? item.line_savings ?? 0),
+    line_savings:         parseFloat(item.line_savings ?? item.discount_amount ?? 0),
+    original_line_total:  parseFloat(item.original_line_total ?? 0),
+    line_subtotal:        parseFloat(item.line_subtotal ?? item.item_subtotal ?? 0),
+    is_subscription_enabled: item.is_subscription_enabled ?? false,
     // Preserve availability details so checkout can identify every affected item.
     in_stock: item.in_stock ?? item.inStock ?? p.in_stock ?? p.inStock ?? fb.in_stock ?? fb.inStock,
     // Location-aware stock fields from the cart API
@@ -190,18 +196,45 @@ const calcGstFromItems = (cart) =>
     return total + (price * qty * gstPct) / 100;
   }, 0);
 
-// Optimistically recalculate cart_meta from local cart items
+// Optimistically recalculate cart_meta from local cart items.
+// Preserves delivery_options and free-delivery threshold data from the
+// previous server response so the UI fee display stays correct while the
+// mutation API call is in-flight.
 const calcCartMeta = (cart, prevMeta = {}) => {
   const subtotal   = cart.reduce((s, i) => s + parseFloat(i.price || 0) * parseInt(i.quantity || 1, 10), 0);
   const tax_amount = calcGstFromItems(cart);
+
+  // Keep the server-provided free-delivery threshold and options intact.
+  // Recalculate how much more the user needs to reach free delivery based
+  // on the new (optimistic) subtotal.
+  const freeMin = parseFloat(prevMeta?.free_delivery_min_amount ?? 0);
+  const amountNeeded = freeMin > 0 ? Math.max(0, freeMin - subtotal) : 0;
+
+  // Recompute per-option fees optimistically:
+  // If the new subtotal crosses the free-delivery threshold for an option,
+  // set its fee to 0; otherwise keep the original fee from the last API response.
+  const updatedDeliveryOptions = Array.isArray(prevMeta?.delivery_options)
+    ? prevMeta.delivery_options.map((opt) => {
+        const optFreeMin = parseFloat(opt.free_delivery_min_amount ?? freeMin ?? 0);
+        if (optFreeMin > 0 && subtotal >= optFreeMin) {
+          return { ...opt, fee: 0 };
+        }
+        // If subtotal dropped below the free threshold, restore from the original
+        // base fee stored on the option (backend should confirm on next fetch).
+        // We keep the last known fee; the next server round-trip will correct it.
+        return opt;
+      })
+    : (prevMeta?.delivery_options ?? []);
+
   return {
     ...prevMeta,
     subtotal,
     tax_amount,
-    delivery_fee: 0,
+    delivery_fee: 0, // cart_meta.delivery_fee is unreliable for per-option display; use delivery_options
     total_amount: subtotal + tax_amount,
-    free_delivery_min_amount: 0,
-    amount_needed_for_free_delivery: 0,
+    delivery_options: updatedDeliveryOptions,
+    free_delivery_min_amount: freeMin,
+    amount_needed_for_free_delivery: amountNeeded,
   };
 };
 
@@ -240,6 +273,20 @@ export const createCartSlice = (set, get) => ({
   available_coupons: [],
   coupons_loading: false,
   coupon_action_loading: false,
+  // ── Track the active delivery context so mutations can re-fetch with it ──
+  // Set by CartPage whenever the user picks a delivery type or address.
+  active_delivery_type: null,
+  active_address_id: null,
+  active_pincode: null,
+
+  // Called by CartPage to keep the slice in sync with selected delivery context
+  setActiveDeliveryContext: ({ deliveryType = null, addressId = null, pincode = null } = {}) => {
+    set({
+      active_delivery_type: deliveryType ? String(deliveryType).toUpperCase() : null,
+      active_address_id: addressId ?? null,
+      active_pincode: pincode ?? null,
+    });
+  },
 
   // ── Helper to update store from API response data ──
   processCartResponse: (raw) => {
@@ -397,13 +444,31 @@ export const createCartSlice = (set, get) => ({
   },
 
   // ── GET /api/v1/customer/cart ──
-  fetchCart: async (pincode = null, deliveryType = null, addressId = null) => {
-    set({ cart_loading: true, cart_error: null });
+  fetchCart: async (pincode = null, deliveryType = null, addressId = null, { forceLoading = false } = {}) => {
+    // Only engage full cart_loading spinner when the cart is empty (initial mount).
+    // When items are already present, perform silent background re-validation to
+    // eliminate screen flickering and button blinking.
+    const isInitialLoad = (get().cart || []).length === 0 || forceLoading;
+    set({ cart_loading: isInitialLoad, cart_error: null });
+
+    // Persist the delivery context so mutations (add/remove/increment/decrement)
+    // can re-fetch with the same parameters and keep delivery fees accurate.
+    const resolvedDelivery = deliveryType ?? get().active_delivery_type ?? null;
+    const resolvedAddress  = addressId  ?? get().active_address_id  ?? null;
+    const resolvedPincode  = pincode    ?? get().active_pincode      ?? null;
+    if (resolvedDelivery || resolvedAddress || resolvedPincode) {
+      set({
+        active_delivery_type: resolvedDelivery ? String(resolvedDelivery).toUpperCase() : get().active_delivery_type,
+        active_address_id: resolvedAddress ?? get().active_address_id,
+        active_pincode: resolvedPincode ?? get().active_pincode,
+      });
+    }
+
     try {
       const params = new URLSearchParams();
-      if (pincode) params.set('pincode', String(pincode).trim());
-      if (deliveryType) params.set('delivery_type', String(deliveryType).toUpperCase());
-      if (addressId) params.set('address_id', String(addressId));
+      if (resolvedPincode) params.set('pincode', String(resolvedPincode).trim());
+      if (resolvedDelivery) params.set('delivery_type', String(resolvedDelivery).toUpperCase());
+      if (resolvedAddress) params.set('address_id', String(resolvedAddress));
       const url = params.toString() ? `${CART_BASE}?${params.toString()}` : CART_BASE;
 
       // Call the API with auth header if logged in, without it for guest users
@@ -645,7 +710,7 @@ export const createCartSlice = (set, get) => ({
             cart_item_id: null,
           },
         ];
-    set({ cart: optimisticCart, ...calcCounts(optimisticCart), cart_loading: true, cart_error: null });
+    set({ cart: optimisticCart, ...calcCounts(optimisticCart), cart_loading: currentCart.length === 0, cart_error: null });
 
     try {
       const res = await fetch(`${CART_BASE}/add`, {
@@ -714,15 +779,23 @@ export const createCartSlice = (set, get) => ({
 
       if (json.data) {
         get().processCartResponse(json.data);
+        // Always follow up with a fetch that includes the active delivery context
+        // so delivery_options fees stay accurate after the item count changes.
+        const { active_pincode, active_delivery_type, active_address_id } = get();
+        if (active_delivery_type) {
+          await get().fetchCart(active_pincode, active_delivery_type, active_address_id);
+        }
       } else {
-        await get().fetchCart();
+        const { active_pincode, active_delivery_type, active_address_id } = get();
+        await get().fetchCart(active_pincode, active_delivery_type, active_address_id);
       }
     } catch (err) {
       set({ cart_error: err.message, cart_loading: false });
       toast.error(err.message || 'Failed to update quantity', {
         id: `cart-qty-error-${product_id}`,
       });
-      await get().fetchCart();
+      const { active_pincode, active_delivery_type, active_address_id } = get();
+      await get().fetchCart(active_pincode, active_delivery_type, active_address_id);
     }
   },
 
@@ -762,15 +835,21 @@ export const createCartSlice = (set, get) => ({
 
       if (json.data) {
         get().processCartResponse(json.data);
+        const { active_pincode, active_delivery_type, active_address_id } = get();
+        if (active_delivery_type) {
+          await get().fetchCart(active_pincode, active_delivery_type, active_address_id);
+        }
       } else {
-        await get().fetchCart();
+        const { active_pincode, active_delivery_type, active_address_id } = get();
+        await get().fetchCart(active_pincode, active_delivery_type, active_address_id);
       }
     } catch (err) {
       set({ cart_error: err.message, cart_loading: false });
       toast.error(err.message || 'Failed to update quantity', {
         id: `cart-qty-error-${product_id}`,
       });
-      await get().fetchCart();
+      const { active_pincode, active_delivery_type, active_address_id } = get();
+      await get().fetchCart(active_pincode, active_delivery_type, active_address_id);
     }
   },
 
@@ -789,7 +868,8 @@ export const createCartSlice = (set, get) => ({
       return;
     }
 
-    set({ cart: updated, ...calcCounts(updated), cart_loading: true, cart_error: null });
+    // If removing the last item, allow empty-cart state to transition smoothly without flicker
+    set({ cart: updated, ...calcCounts(updated), cart_loading: updated.length === 0, cart_error: null });
 
     try {
       const res = await fetch(`${CART_BASE}/item`, {
@@ -802,15 +882,22 @@ export const createCartSlice = (set, get) => ({
 
       if (json.data) {
         get().processCartResponse(json.data);
+        // Follow up with delivery-context-aware fetch to refresh per-option fees
+        const { active_pincode, active_delivery_type, active_address_id } = get();
+        if (active_delivery_type) {
+          await get().fetchCart(active_pincode, active_delivery_type, active_address_id);
+        }
       } else {
-        await get().fetchCart();
+        const { active_pincode, active_delivery_type, active_address_id } = get();
+        await get().fetchCart(active_pincode, active_delivery_type, active_address_id);
       }
     } catch (err) {
       set({ cart_error: err.message, cart_loading: false });
       toast.error(err.message || 'Failed to remove item', {
         id: `cart-remove-error-${product_id}`,
       });
-      await get().fetchCart();
+      const { active_pincode, active_delivery_type, active_address_id } = get();
+      await get().fetchCart(active_pincode, active_delivery_type, active_address_id);
     }
   },
 
@@ -896,42 +983,70 @@ export const createCartSlice = (set, get) => ({
   },
 
   // ── POST /api/v1/customer/products/check-stock ──
-  // (also aliased at POST /api/v1/customer/cart/check-stock)
   // Validates an array of products/variants against the matched store inventory.
   // Location resolution follows the priority: address_id > latitude/longitude > pincode
   checkCartStock: async ({ pincode, address_id, latitude, longitude, cart_items }) => {
-    // The API expects `items` (not `cart_items`) per the documented schema
-    const payload = {
-      items: (cart_items || []).map((it) => ({
-        product_id: Number(it.product_id ?? it.id),
-        product_variant_id: it.product_variant_id ? Number(it.product_variant_id) : (it.variant_id ? Number(it.variant_id) : null),
-        quantity: Number(it.quantity ?? it.qty ?? 1),
-      })),
-    };
+    const items = (cart_items || []).map((item) => {
+      const productId = Number(item.product_id ?? item.id);
+      const quantity = Number(item.quantity ?? item.qty ?? 1);
+      const rawVariantId =
+        item.product_variant_id ??
+        item.variant_id ??
+        item.selectedVariant?.product_variant_id ??
+        item.selectedVariant?.variant_id ??
+        item.selectedVariant?.id;
+
+      if (!Number.isInteger(productId) || productId <= 0) {
+        throw new Error('Cannot check stock: a cart item has an invalid product ID.');
+      }
+      if (!Number.isFinite(quantity) || quantity <= 0) {
+        throw new Error('Cannot check stock: a cart item has an invalid quantity.');
+      }
+
+      const result = { product_id: productId, quantity };
+      if (rawVariantId != null && rawVariantId !== '') {
+        const variantId = Number(rawVariantId);
+        if (!Number.isInteger(variantId) || variantId <= 0) {
+          throw new Error('Cannot check stock: a cart item has an invalid variant ID.');
+        }
+        result.product_variant_id = variantId;
+      }
+      return result;
+    });
+
+    if (items.length === 0) {
+      throw new Error('Cannot check stock for an empty cart.');
+    }
+
+    const payload = { items };
 
     // Attach location param following resolution priority
-    if (address_id) {
-      payload.address_id = Number(address_id);
-    } else if (latitude && longitude) {
-      payload.latitude = Number(latitude);
-      payload.longitude = Number(longitude);
-    } else if (pincode) {
+    if (address_id != null && address_id !== '') {
+      const addressId = Number(address_id);
+      if (!Number.isInteger(addressId) || addressId <= 0) {
+        throw new Error('Cannot check stock: the selected address ID is invalid.');
+      }
+      payload.address_id = addressId;
+    } else if (
+      latitude != null &&
+      latitude !== '' &&
+      longitude != null &&
+      longitude !== ''
+    ) {
+      const parsedLatitude = Number(latitude);
+      const parsedLongitude = Number(longitude);
+      if (!Number.isFinite(parsedLatitude) || !Number.isFinite(parsedLongitude)) {
+        throw new Error('Cannot check stock: the selected coordinates are invalid.');
+      }
+      payload.latitude = parsedLatitude;
+      payload.longitude = parsedLongitude;
+    } else if (pincode && String(pincode).trim()) {
       payload.pincode = String(pincode).trim();
     }
 
-    // Try the canonical endpoint first; fall back to the cart alias
-    const endpoint = `${CART_BASE}/check-stock`;
-    const res = await fetch(endpoint, {
+    return apiFetch('api/v1/customer/products/check-stock', {
       method: 'POST',
-      headers: authHeaders(),
-      body: JSON.stringify(payload),
+      body: payload,
     });
-
-    const json = await res.json();
-    if (!res.ok || json.success === false) {
-      throw new Error(json.message || `Failed to check stock (${res.status})`);
-    }
-
-    return json;
   },
 });

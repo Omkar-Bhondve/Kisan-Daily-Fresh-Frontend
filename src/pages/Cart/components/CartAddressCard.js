@@ -1,5 +1,7 @@
 import React, { useState } from "react";
 import { FaMapMarkerAlt, FaChevronDown, FaChevronUp, FaPlus } from "react-icons/fa";
+import Skeleton from "react-loading-skeleton";
+import "react-loading-skeleton/dist/skeleton.css";
 import AddressForm from "../../Checkout/steps/components/AddressForm";
 import SavedAddressCard from "../../Checkout/steps/components/SavedAddressCard";
 import CheckoutEditModal from "../../Checkout/steps/components/CheckoutEditModal";
@@ -68,6 +70,19 @@ const CartAddressCard = ({
           >
             Login to Continue
           </button>
+        </div>
+      );
+    }
+
+    if (addressesLoading && !activeAddress) {
+      return (
+        <div className="space-y-2 py-1">
+          <div className="flex items-center justify-between">
+            <Skeleton width={100} height={16} />
+            <Skeleton width={90} height={28} borderRadius={6} />
+          </div>
+          <Skeleton width="80%" height={14} />
+          <Skeleton width="50%" height={14} />
         </div>
       );
     }

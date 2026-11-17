@@ -24,6 +24,13 @@ const lineTotal = (item) => {
   return price * parseInt(item.quantity || 1, 10);
 };
 
+// MRP line total (original_price × qty)
+const lineMrp = (item) => {
+  const mrp = parseFloat(item.originalPrice ?? item.original_price ?? 0);
+  const qty = parseInt(item.quantity || 1, 10);
+  return mrp > 0 ? mrp * qty : lineTotal(item);
+};
+
 const Row = ({ label, value, className = '', valueClass = '' }) => (
   <div className={`flex items-center justify-between text-sm ${className}`}>
     <span className="text-gray-500">{label}</span>
@@ -42,10 +49,24 @@ const OrderSummary = ({ cart, cartMeta = {}, selectedDelivery = null, onDelivery
     delivery_options       = [],
     total_items            = 0,
     total_quantity         = 0,
+    discount_amount        = 0,
+    applied_coupon         = null,
     free_delivery_min_amount        = 0,
     amount_needed_for_free_delivery = 0,
     applied_pincode        = null,
   } = cartMeta;
+
+  // Compute totals from cart items for MRP and Selling Price rows
+  const totalMrp          = (cart || []).reduce((s, item) => s + lineMrp(item), 0);
+  const totalSellingPrice = (cart || []).reduce((s, item) => s + lineTotal(item), 0);
+  const displaySellingPrice = totalSellingPrice > 0 ? totalSellingPrice : parseFloat(subtotal || 0);
+  const displayMrp = totalMrp > 0 ? totalMrp : displaySellingPrice;
+  const itemDiscount      = displayMrp > displaySellingPrice ? displayMrp - displaySellingPrice : 0;
+
+  // Coupon discount (from applied coupon or cart-level discount_amount minus item discount)
+  const couponDiscount    = applied_coupon
+    ? parseFloat(applied_coupon.discount_amount ?? discount_amount ?? 0)
+    : Math.max(0, parseFloat(discount_amount) - itemDiscount);
 
   // Active delivery fee: user-selected > server default
   const activeFee = selectedDelivery != null ? selectedDelivery : parseFloat(delivery_fee);
@@ -165,7 +186,35 @@ const OrderSummary = ({ cart, cartMeta = {}, selectedDelivery = null, onDelivery
 
       {/* Price Breakdown */}
       <div className="space-y-2.5 border-t border-gray-100 pt-4">
-        <Row label="Subtotal" value={formatCurrency(subtotal)} />
+        {/* MRP row */}
+        <Row
+          label="MRP"
+          value={
+            itemDiscount > 0 ? (
+              <span className="line-through text-gray-400">{formatCurrency(displayMrp)}</span>
+            ) : (
+              formatCurrency(displayMrp)
+            )
+          }
+        />
+
+        {/* Selling Price row */}
+        <Row label="Selling Price" value={formatCurrency(displaySellingPrice)} />
+
+        {/* Discount Amount row */}
+        <Row
+          label="Discount Amount"
+          value={itemDiscount > 0 ? `-${formatCurrency(itemDiscount)}` : formatCurrency(0)}
+          valueClass={itemDiscount > 0 ? "text-emerald-600" : "text-gray-800"}
+        />
+
+        {couponDiscount > 0 && (
+          <Row
+            label={`Coupon${applied_coupon?.code ? ` (${applied_coupon.code})` : ''}`}
+            value={`-${formatCurrency(couponDiscount)}`}
+            valueClass="text-emerald-600"
+          />
+        )}
 
         {tax_amount > 0 && (
           <Row label="Tax / GST" value={formatCurrency(tax_amount)} />
@@ -181,6 +230,12 @@ const OrderSummary = ({ cart, cartMeta = {}, selectedDelivery = null, onDelivery
           <span>Total</span>
           <span className="text-primary-600">{formatCurrency(displayTotal)}</span>
         </div>
+
+        {(itemDiscount > 0 || couponDiscount > 0) && (
+          <div className="rounded-xl bg-emerald-50 border border-emerald-100 px-3 py-2 text-xs font-bold text-emerald-700 text-center">
+            🎉 You save {formatCurrency(itemDiscount + couponDiscount)} on this order!
+          </div>
+        )}
       </div>
 
       {/* Trust badges */}

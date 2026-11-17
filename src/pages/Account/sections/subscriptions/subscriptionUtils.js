@@ -98,55 +98,18 @@ export const mapDeliverySlots = (slots = []) => {
   return uniqueSlots.size ? [...uniqueSlots.values()] : DEFAULT_DELIVERY_SLOTS;
 };
 
-const quantityUnitInfo = (unit) => {
-  const normalized = String(unit || "").trim().toLowerCase();
-  if (["ml", "milliliter", "milliliters", "millilitre", "millilitres"].includes(normalized)) {
-    return { unit: "litre", scale: 0.001 };
-  }
-  if (["l", "ltr", "litre", "litres", "liter", "liters"].includes(normalized)) {
-    return { unit: "litre", scale: 1 };
-  }
-  if (["g", "gram", "grams"].includes(normalized)) return { unit: "kg", scale: 0.001 };
-  if (["kg", "kilogram", "kilograms"].includes(normalized)) return { unit: "kg", scale: 1 };
-  return null;
-};
+/** Normalize quantity constraints returned by the subscription API. */
+export const normalizeQuantityLimits = (limits = {}) => {
+  const readPositiveNumber = (value) => {
+    const number = Number(value);
+    return Number.isFinite(number) && number > 0 ? number : null;
+  };
 
-/** Keep only quantity options where the numeric value agrees with its label. */
-export const mapQuantities = (quantities = []) => {
-  const measurePattern = /(\d+(?:\.\d+)?)\s*(millilitres?|milliliters?|ml|litres?|liters?|ltr|l|kilograms?|kg|grams?|g)\b/i;
-
-  return quantities.flatMap((quantity) => {
-    const labelMeasure = String(quantity.label || "").match(measurePattern);
-    const valueUnit = quantityUnitInfo(quantity.unit);
-    const labelUnit = labelMeasure && quantityUnitInfo(labelMeasure[2]);
-    const numericValue = Number(quantity.value);
-    const labelValue = Number(labelMeasure?.[1]);
-
-    if (
-      quantity.is_custom ||
-      !valueUnit ||
-      !labelUnit ||
-      valueUnit.unit !== labelUnit.unit ||
-      !Number.isFinite(numericValue) ||
-      !Number.isFinite(labelValue) ||
-      Math.abs(numericValue * valueUnit.scale - labelValue * labelUnit.scale) > 0.001
-    ) {
-      return [];
-    }
-
-    const scaled = numericValue * valueUnit.scale;
-    // Disallow fractional values (e.g. 0.5, 1.5, 2.5); quantities should be integers (1, 2, 3...)
-    if (!Number.isInteger(scaled) || scaled < 1) {
-      return [];
-    }
-
-    return [{
-      quantity_id: quantity.qty_id,
-      label: quantity.label,
-      value: scaled,
-      unit: valueUnit.unit,
-    }];
-  });
+  return {
+    max_quantity: readPositiveNumber(limits.max_quantity),
+    max_daily_quantity: readPositiveNumber(limits.max_daily_quantity),
+    unit: String(limits.unit || "").trim().toLowerCase(),
+  };
 };
 
 export const mapPaymentMethods = (methods = []) =>
@@ -169,12 +132,19 @@ export const formatDate = (value) => {
   });
 };
 
-export const todayIso = () => new Date().toISOString().slice(0, 10);
+const toIsoDateString = (date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+export const todayIso = () => toIsoDateString(new Date());
 
 export const tomorrowIso = () => {
   const date = new Date();
   date.setDate(date.getDate() + 1);
-  return date.toISOString().slice(0, 10);
+  return toIsoDateString(date);
 };
 
 export const price = (value) => `Rs ${Number(value || 0).toFixed(2)}`;

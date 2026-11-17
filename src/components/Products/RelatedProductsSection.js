@@ -13,8 +13,7 @@ import { getActivePincode } from '../../utils/location';
 const RelatedProductsSection = ({ productId, categoryId, categoryName }) => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(false);
-  const userLocation = useStore((s) => s.userLocation);
-  const activePincode = userLocation?.pincode || getActivePincode();
+  const activePincode = useStore((s) => getActivePincode(s));
 
   useEffect(() => {
     let alive = true;

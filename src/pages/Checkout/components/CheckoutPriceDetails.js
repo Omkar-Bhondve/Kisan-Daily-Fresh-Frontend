@@ -1,5 +1,5 @@
 import React from "react";
-import { FaReceipt } from "react-icons/fa";
+import { FaReceipt, FaTag } from "react-icons/fa";
 
 const CheckoutPriceDetails = ({
   subtotal = 0,
@@ -9,7 +9,17 @@ const CheckoutPriceDetails = ({
   walletDiscount = 0,
   couponDiscount = 0,
   couponCode = '',
+  mrpTotal = 0,
+  sellingPriceTotal = 0,
+  discountAmount = 0,
 }) => {
+  const displaySellingPrice = sellingPriceTotal > 0 ? sellingPriceTotal : Number(subtotal || 0);
+  const displayMrp = mrpTotal > 0 ? mrpTotal : displaySellingPrice;
+  const effectiveDiscount =
+    discountAmount > 0 ? discountAmount : Math.max(0, displayMrp - displaySellingPrice);
+  const totalSavings =
+    effectiveDiscount + Number(couponDiscount || 0) + Number(walletDiscount || 0);
+
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
       <div className="flex items-center gap-2 mb-3 pb-2 border-b border-gray-100">
@@ -18,10 +28,36 @@ const CheckoutPriceDetails = ({
       </div>
 
       <div className="space-y-2 text-xs sm:text-sm text-gray-700">
-        <div className="flex justify-between">
-          <span>Subtotal</span>
+        {/* MRP */}
+        <div className="flex justify-between items-center">
+          <span className="text-gray-600">MRP</span>
+          <span
+            className={`font-semibold ${
+              effectiveDiscount > 0 ? "text-gray-400 line-through" : "text-gray-900"
+            }`}
+          >
+            ₹{Number(displayMrp).toFixed(2)}
+          </span>
+        </div>
+
+        {/* Selling Price */}
+        <div className="flex justify-between items-center">
+          <span className="text-gray-600">Selling Price</span>
           <span className="font-semibold text-gray-900">
-            ₹{Number(subtotal).toFixed(2)}
+            ₹{Number(displaySellingPrice).toFixed(2)}
+          </span>
+        </div>
+
+        {/* Discount Amount */}
+        <div className="flex justify-between items-center font-semibold text-[#046a38]">
+          <span className="flex items-center gap-1.5">
+            <FaTag className="h-3 w-3" />
+            Discount Amount
+          </span>
+          <span>
+            {effectiveDiscount > 0
+              ? `− ₹${Number(effectiveDiscount).toFixed(2)}`
+              : "₹0.00"}
           </span>
         </div>
 
@@ -66,6 +102,12 @@ const CheckoutPriceDetails = ({
             ₹{Number(totalAmount).toFixed(2)}
           </span>
         </div>
+
+        {totalSavings > 0 && (
+          <div className="rounded-lg bg-emerald-50 border border-emerald-100 px-3 py-2 text-xs font-bold text-[#046a38] text-center mt-2">
+            🎉 You save ₹{Number(totalSavings).toFixed(2)} on this order!
+          </div>
+        )}
       </div>
     </div>
   );

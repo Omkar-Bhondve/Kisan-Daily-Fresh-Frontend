@@ -1,16 +1,11 @@
 import { getCookie } from './cookies';
+export { buildAssetUrl, cleanAssetPath } from './api';
 
 export const API_BASE = (process.env.REACT_APP_API_URL || 'https://kisandailyfresh.in').replace(/\/+$/, '');
 
 export const buildApiUrl = (path = '') => {
   if (/^https?:\/\//i.test(path)) return path;
   return `${API_BASE}/${String(path).replace(/^\/+/, '')}`;
-};
-
-export const buildAssetUrl = (assetPath) => {
-  if (!assetPath) return null;
-  if (/^https?:\/\//i.test(assetPath)) return assetPath;
-  return buildApiUrl(assetPath);
 };
 
 // Central fetch — attaches auth token, parses JSON, throws on API errors

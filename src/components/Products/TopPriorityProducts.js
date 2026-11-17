@@ -15,8 +15,7 @@ const TopPriorityProducts = () => {
   const navigate = useNavigate();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const userLocation = useStore((s) => s.userLocation);
-  const activePincode = userLocation?.pincode || getActivePincode();
+  const activePincode = useStore((s) => getActivePincode(s));
 
   useEffect(() => {
     let alive = true;

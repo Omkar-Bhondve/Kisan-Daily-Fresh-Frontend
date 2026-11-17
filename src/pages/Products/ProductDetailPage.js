@@ -1,15 +1,17 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import useStore from "../../store/useStore";
 import Loader from "../../components/Loader";
 import ProductDetailView from "../../components/Products/ProductDetailView";
 import RelatedProductsSection from "../../components/Products/RelatedProductsSection";
+import ProductReviewsSection from "../../components/Reviews/ProductReviewsSection";
 import { FaLeaf } from "react-icons/fa";
 import { getActivePincode } from "../../utils/location";
 
 const ProductDetailPage = () => {
   const { productSlug } = useParams();
   const navigate = useNavigate();
+  const reviewsSectionRef = useRef(null);
   const {
     addToCart,
     cart,
@@ -21,12 +23,11 @@ const ProductDetailPage = () => {
     clearProductDetail,
     openAuthModal,
     fetchWishlist,
-    userLocation,
     user_addresses,
     fetchUserAddresses,
   } = useStore();
 
-  const activePincode = userLocation?.pincode || getActivePincode();
+  const activePincode = useStore((state) => getActivePincode(state));
 
   useEffect(() => {
     if (isAuthenticated && typeof fetchUserAddresses === "function" && (!user_addresses || user_addresses.length === 0)) {
@@ -118,11 +119,22 @@ const ProductDetailPage = () => {
           cartLoading={cart_loading}
           isAuthenticated={isAuthenticated}
           openAuthModal={openAuthModal}
+          onScrollToReviews={() =>
+            reviewsSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+          }
         />
         <RelatedProductsSection
           productId={productDetail?.product_id ?? productDetail?.id}
           categoryId={productDetail?.category_id}
           categoryName={productDetail?.category_name}
+        />
+        {/* ── Customer Reviews Section ── */}
+        <ProductReviewsSection
+          ref={reviewsSectionRef}
+          productId={productDetail?.product_id ?? productDetail?.id}
+          productName={productDetail?.name}
+          isAuthenticated={isAuthenticated}
+          openAuthModal={openAuthModal}
         />
       </div>
     </div>

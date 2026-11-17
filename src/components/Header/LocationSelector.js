@@ -6,7 +6,7 @@ import React from 'react';
  * and calls onChange() when clicked — the parent (Header) passes
  * openLocationModal as the onChange handler.
  */
-const LocationSelector = ({ value, onChange }) => {
+const LocationSelector = ({ value, onChange, disabled = false }) => {
   const hasLocation = value && value !== 'Set Location';
 
   return (
@@ -14,9 +14,14 @@ const LocationSelector = ({ value, onChange }) => {
       type="button"
       id="location-selector-btn"
       onClick={() => onChange?.()}
+      disabled={disabled}
+      title={disabled ? "Delivery location follows your default address" : "Change delivery location"}
+      aria-label={disabled ? `Deliver to ${value}; change your default address to update location` : "Change delivery location"}
       className={[
         'flex min-w-[160px] items-center gap-2.5 rounded-2xl px-4 py-2.5 text-left transition-all duration-200',
-        'bg-gray-50 hover:bg-white hover:shadow-md hover:ring-1 hover:ring-gray-200',
+        disabled
+          ? 'bg-gray-50 cursor-not-allowed'
+          : 'bg-gray-50 hover:bg-white hover:shadow-md hover:ring-1 hover:ring-gray-200',
       ].join(' ')}
     >
       {/* Icon */}

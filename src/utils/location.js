@@ -2,13 +2,21 @@ export const LOCATION_STORAGE_KEY = 'kkisan_location_v1';
 export const ENTERED_PINCODE_STORAGE_KEY = 'kkisan_entered_pincode_v1';
 
 /**
- * Reads the active pincode from the latest entered pincode, resolved location,
- * persisted location, or default saved address.
+ * Reads the active pincode from the default saved address when one exists.
+ * Otherwise it falls back to the pincode selected during location setup.
  *
  * @param {object|null} state - Optional Zustand store state
  * @returns {string|null} - 6-digit pincode string or null
  */
 export const getActivePincode = (state = null) => {
+  // A customer's default delivery address is the primary catalog location.
+  // Do not use an arbitrary saved address when none is marked as default.
+  const defaultAddress = state?.user_addresses?.find((address) => address.is_default);
+  if (defaultAddress?.pincode) {
+    const pin = String(defaultAddress.pincode).trim();
+    if (/^\d{6}$/.test(pin)) return pin;
+  }
+
   const enteredPin = state?.enteredPincode;
   if (enteredPin && /^\d{6}$/.test(String(enteredPin).trim())) {
     return String(enteredPin).trim();
@@ -50,17 +58,6 @@ export const getActivePincode = (state = null) => {
     // Ignore localStorage parse errors
   }
 
-  // 3. Fallback to default user address pincode if no explicit location chosen
-  if (state?.user_addresses) {
-    const defaultAddress =
-      state.user_addresses.find((a) => a.is_default) ||
-      state.user_addresses[0];
-    if (defaultAddress?.pincode) {
-      const pin = String(defaultAddress.pincode).trim();
-      if (/^\d{6}$/.test(pin)) return pin;
-    }
-  }
-
   return null;
 };
 
@@ -78,9 +75,7 @@ export const getActiveLocation = (state = null) => {
   let store_id = null;
 
   if (state) {
-    const defaultAddress =
-      state.user_addresses?.find((a) => a.is_default) ||
-      state.user_addresses?.[0];
+    const defaultAddress = state.user_addresses?.find((a) => a.is_default);
     if (defaultAddress) {
       address_id = defaultAddress.address_id || defaultAddress.id || null;
       pincode = defaultAddress.pincode || null;

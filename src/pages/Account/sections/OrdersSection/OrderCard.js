@@ -209,14 +209,25 @@ const OrderCard = ({ order, onCancel, onRequestReturnItem, onDownloadInvoice, on
             {previewItems.map((item, idx) => {
               const qty       = parseInt(item.quantity ?? item.qty ?? 1, 10);
               const name      = item.product_name ?? item.name ?? "Product";
-              const variant   = (item.variant_name ?? "").trim();
+              const variantName = String(item.variant_name ?? "").trim();
+              const unitName    = String(item.unit_name ?? "").trim();
+              const variant     = variantName && unitName
+                ? `${variantName} ${unitName}`
+                : variantName || unitName;
               const unitPrice = parseFloat(item.unit_price ?? item.price ?? 0);
+              const responseTotal = parseFloat(
+                item.total_amount ?? item.item_total ?? item.line_total ?? NaN
+              );
+              const lineTotal = Number.isFinite(responseTotal)
+                ? responseTotal
+                : unitPrice * qty;
+              const displayedUnitPrice = qty > 0 ? lineTotal / qty : unitPrice;
 
-              // Build the subtitle line: "1 kg · x2 · Rs.27.00 each"
+              // Prefer the API total so the per-item amount includes GST.
               const parts = [];
               if (variant) parts.push(variant);
               parts.push(`x${qty}`);
-              if (unitPrice > 0) parts.push(`${formatRs(unitPrice)} each`);
+              if (displayedUnitPrice > 0) parts.push(`${formatRs(displayedUnitPrice)} each`);
 
               const productPath = getProductPath({
                 product_id: item.product_id,
@@ -255,10 +266,21 @@ const OrderCard = ({ order, onCancel, onRequestReturnItem, onDownloadInvoice, on
                     <p className="text-[11px] text-gray-400">{parts.join(` ${DOT} `)}</p>
                   </div>
 
-                  <div className="shrink-0">
+                  <div className="shrink-0 flex flex-col items-end gap-1">
                     <p className="text-sm font-bold text-gray-800">
-                      {formatRs(unitPrice * qty)}
+                      {formatRs(lineTotal)}
                     </p>
+                    {canReturn && !item.is_return_requested && (
+                        <button
+                          type="button"
+                          onClick={() => onRequestReturnItem && onRequestReturnItem(order, item)}
+                          className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 hover:bg-amber-100 active:scale-95 transition"
+                          title="Request Return / Refund for this item"
+                        >
+                          <FaUndo className="h-2 w-2" />
+                          Return
+                        </button>
+                    )}
                   </div>
                 </div>
               );
@@ -473,27 +495,6 @@ const OrderCard = ({ order, onCancel, onRequestReturnItem, onDownloadInvoice, on
             )}
             {downloadingInvoice ? "Fetching..." : "Download Invoice"}
           </button>
-
-          {canReturn && (
-            <button
-              type="button"
-              onClick={() => {
-                if (onRequestReturnItem) {
-                  onRequestReturnItem(order);
-                } else {
-                  const targetOrderId = order.order_id ?? order.id ?? orderId;
-                  navigate(`/returns/request?orderId=${targetOrderId}`, {
-                    state: { order },
-                  });
-                }
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-900 transition hover:bg-amber-100 hover:border-amber-400 active:scale-95"
-              title="Request Return / Refund for this order"
-            >
-              <FaUndo className="h-3 w-3 text-amber-700" />
-              Return / Refund
-            </button>
-          )}
 
           <button
             onClick={() => navigate(`/account/track?orderId=${orderId}`)}

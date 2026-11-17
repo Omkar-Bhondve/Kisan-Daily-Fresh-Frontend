@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useNavigate, useLocation, useSearchParams, useParams } from "react-router-dom";
 import useStore from "../../store/useStore";
 import {
-  getBankTransferValidationError,
+  getBankTransferValidationIssue,
   MAX_BANK_ACCOUNT_NUMBER_LENGTH,
   MAX_BANK_ACCOUNT_HOLDER_LENGTH,
   MAX_BANK_IFSC_CODE_LENGTH,
@@ -11,8 +11,10 @@ import {
   MAX_UPI_ID_LENGTH,
   MAX_OTHER_REASON_LENGTH,
   getUpiIdValidationError,
+  getReturnTimelineSteps,
   RETURN_REASON_CODES,
   REFUND_PREFERENCE_OPTIONS,
+  getItemUnitLabel,
 } from "../../store/slices/returnsSlice";
 import toast from "react-hot-toast";
 import { buildAssetUrl } from "../../utils/api";
@@ -34,6 +36,8 @@ import {
   FaPhoneAlt,
   FaTruck,
   FaClock,
+  FaCheck,
+  FaWhatsapp,
 } from "react-icons/fa";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 
@@ -58,6 +62,29 @@ const ProductThumb = ({ src, alt }) => {
       )}
     </div>
   );
+};
+
+const hasValue = (value) =>
+  value != null && (typeof value !== "string" || value.trim() !== "");
+
+const formatStepDateTime = (date, time) => {
+  if (!date && !time) return null;
+  let formattedDate = date;
+  if (date) {
+    try {
+      const d = new Date(date);
+      if (!isNaN(d.getTime())) {
+        formattedDate = d.toLocaleDateString("en-IN", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        });
+      }
+    } catch {
+      formattedDate = date;
+    }
+  }
+  return [formattedDate, time].filter(Boolean).join(" · ");
 };
 
 /* ── Helper to extract full delivery address from multiple order shapes ── */
@@ -196,6 +223,16 @@ const RequestReturnPage = () => {
   const [bankAccountHolder, setBankAccountHolder]     = useState("");
   const [bankName, setBankName]                       = useState("");
   const [upiId, setUpiId]                             = useState("");
+  const [bankValidationAttempted, setBankValidationAttempted] = useState(false);
+  const bankValidationIssue =
+    bankValidationAttempted && refundPreference === "BANK_TRANSFER"
+      ? getBankTransferValidationIssue({
+          bank_account_number: bankAccountNumber,
+          bank_ifsc_code: bankIfscCode,
+          bank_account_holder: bankAccountHolder,
+          bank_name: bankName,
+        })
+      : null;
 
   // ── 1. Resolve order data ──
   useEffect(() => {
@@ -398,14 +435,15 @@ const RequestReturnPage = () => {
 
     // Validate refund-method-specific fields
     if (refundPreference === "BANK_TRANSFER") {
-      const bankValidationError = getBankTransferValidationError({
+      setBankValidationAttempted(true);
+      const bankValidationIssue = getBankTransferValidationIssue({
         bank_account_number: bankAccountNumber,
         bank_ifsc_code: bankIfscCode,
         bank_account_holder: bankAccountHolder,
         bank_name: bankName,
       });
-      if (bankValidationError) {
-        toast.error(bankValidationError);
+      if (bankValidationIssue) {
+        toast.error(bankValidationIssue.message);
         return;
       }
     } else if (refundPreference === "UPI") {
@@ -544,8 +582,51 @@ const RequestReturnPage = () => {
     const pickup = submittedReturn.pickup_details;
     const refundInfo = submittedReturn.refund_information;
     const timeline = submittedReturn.timeline;
+    const timelineSteps = getReturnTimelineSteps(timeline);
     const statusInfo = submittedReturn.current_status_info;
-    const retItems = submittedReturn.items ?? submittedReturn.return_items ?? [];
+    const retItems = (submittedReturn.items ?? submittedReturn.return_items ?? []).filter((item) =>
+      [
+        item.product_name,
+        item.name,
+        item.product?.name,
+        item.product_id,
+        item.quantity,
+        item.unit,
+        item.image,
+        item.remark,
+      ].some(hasValue)
+    );
+    const pickupAddress = pickup?.pickup_address;
+    const pickupAddressParts = [
+      pickupAddress?.address_line,
+      pickupAddress?.city,
+      pickupAddress?.state,
+    ].filter(hasValue);
+    const pickupAddressText = [
+      pickupAddressParts.join(", "),
+      hasValue(pickupAddress?.pincode) ? pickupAddress.pincode : null,
+    ].filter(hasValue).join(" - ");
+    const hasPickupInfo = [
+      pickup?.pickup_date,
+      pickup?.pickup_time,
+      pickupAddress?.name,
+      pickupAddressText,
+    ].some(hasValue);
+    const refundFields = refundInfo ? [
+      ["Refund Amount", hasValue(refundInfo.refund_amount) ? `₹${parseFloat(refundInfo.refund_amount).toFixed(2)}` : null],
+      ["Refund Method", refundInfo.refund_method],
+      ["Preference", refundInfo.refund_preference],
+      ["UPI ID", refundInfo.upi_id],
+      ["Bank Account Number", refundInfo.bank_account_number],
+      ["IFSC Code", refundInfo.bank_ifsc_code],
+      ["Account Holder", refundInfo.bank_account_holder],
+      ["Bank Name", refundInfo.bank_name],
+      ["Estimated Refund Time", refundInfo.estimated_refund_time],
+      ["Refund Reference", refundInfo.refund_reference],
+      ["Refund Date", refundInfo.refund_date],
+      ["Refund Time", refundInfo.refund_time],
+    ].filter(([, value]) => hasValue(value)) : [];
+    const hasRefundInfo = hasValue(refundInfo?.refund_status) || refundFields.length > 0;
 
     return (
       <div className="min-h-screen bg-gray-50/70 pb-20 pt-8">
@@ -569,52 +650,114 @@ const RequestReturnPage = () => {
             </div>
 
             {/* Current Status Info Banner */}
-            {statusInfo && (
+            {statusInfo && [statusInfo.title, statusInfo.message, statusInfo.sub_message].some(hasValue) && (
               <div className="mt-6 rounded-2xl border border-amber-200/80 bg-amber-50/70 p-4 text-xs">
-                <div className="flex items-center gap-2 font-extrabold text-amber-900">
-                  <FaClock className="h-4 w-4 text-amber-600 shrink-0" />
-                  <span>{statusInfo.title}</span>
-                </div>
-                <p className="mt-1 font-semibold text-amber-900">{statusInfo.message}</p>
-                {statusInfo.sub_message && (
+                {hasValue(statusInfo.title) && (
+                  <div className="flex items-center gap-2 font-extrabold text-amber-900">
+                    <FaClock className="h-4 w-4 text-amber-600 shrink-0" />
+                    <span>{statusInfo.title}</span>
+                  </div>
+                )}
+                {hasValue(statusInfo.message) && (
+                  <p className="mt-1 font-semibold text-amber-900">{statusInfo.message}</p>
+                )}
+                {hasValue(statusInfo.sub_message) && (
                   <p className="mt-0.5 text-[11px] text-amber-700 font-medium">{statusInfo.sub_message}</p>
                 )}
               </div>
             )}
 
             {/* Timeline Progress */}
-            {timeline && (
+            {timelineSteps.length > 0 && (
               <div className="mt-6 rounded-2xl border border-gray-100 bg-gray-50/80 p-4 sm:p-5">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">
-                  Return Progress Timeline
-                </h3>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {Object.entries(timeline).map(([key, step]) => {
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400">
+                    Return Progress Timeline
+                  </h3>
+                  {timelineSteps.some(([, s]) => s.is_current) && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-2.5 py-0.5">
+                      <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
+                      {timelineSteps.find(([, s]) => s.is_current)?.[1]?.title || "In Progress"}
+                    </span>
+                  )}
+                </div>
+
+                <div className="relative pl-1">
+                  {timelineSteps.map(([key, step], idx) => {
                     const isDone = step.status === "COMPLETED";
                     const isCurrent = step.status === "CURRENT";
+                    const isPending = !isDone && !isCurrent;
+                    const isLast = idx === timelineSteps.length - 1;
+                    const formattedDate = formatStepDateTime(step.date, step.time);
+
                     return (
-                      <div key={key} className="space-y-1">
-                        <div className="flex items-center gap-1.5">
+                      <div key={key} className="relative flex items-start gap-3.5 pb-6 last:pb-0">
+                        {/* Dynamic Connector line */}
+                        {!isLast && (
                           <span
-                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
-                              isDone
-                                ? "bg-emerald-600 text-white"
-                                : isCurrent
-                                ? "bg-amber-500 text-white animate-pulse"
-                                : "bg-gray-200 text-gray-500"
+                            className={`absolute left-[15px] top-[30px] bottom-0 w-[2px] rounded-full transition-colors ${
+                              isDone ? "bg-emerald-500" : "bg-gray-200"
                             }`}
-                          >
-                            {isDone ? "✓" : isCurrent ? "•" : "·"}
-                          </span>
-                          <span className={`text-[11px] font-bold truncate ${isCurrent ? "text-amber-800" : isDone ? "text-emerald-800" : "text-gray-400"}`}>
-                            {step.title}
-                          </span>
-                        </div>
-                        {step.date && (
-                          <p className="pl-5 text-[10px] text-gray-400">
-                            {step.date}{step.time ? ` · ${step.time}` : ""}
-                          </p>
+                            aria-hidden="true"
+                          />
                         )}
+
+                        {/* Milestone Circle Icon */}
+                        <div className="relative z-10 shrink-0">
+                          {isDone ? (
+                            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm ring-4 ring-emerald-100">
+                              <FaCheck className="h-3.5 w-3.5" />
+                            </span>
+                          ) : isCurrent ? (
+                            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-500 text-white shadow-md ring-4 ring-amber-100 animate-pulse">
+                              <FaClock className="h-3.5 w-3.5" />
+                            </span>
+                          ) : (
+                            <span className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-gray-200 bg-white text-gray-300">
+                              <span className="h-2 w-2 rounded-full bg-gray-300" />
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Content Card */}
+                        <div className="min-w-0 flex-1 pt-0.5">
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <p className={`text-sm font-extrabold ${
+                              isCurrent ? "text-amber-900" : isDone ? "text-gray-900" : "text-gray-400"
+                            }`}>
+                              {step.title}
+                            </p>
+                            {isDone && (
+                              <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                                Completed
+                              </span>
+                            )}
+                            {isCurrent && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                                <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-ping" />
+                                In Progress
+                              </span>
+                            )}
+                            {isPending && (
+                              <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-400">
+                                Upcoming
+                              </span>
+                            )}
+                          </div>
+
+                          {hasValue(step.description) && (
+                            <p className={`text-xs mt-0.5 leading-relaxed ${isPending ? "text-gray-400" : "text-gray-600"}`}>
+                              {step.description}
+                            </p>
+                          )}
+
+                          {formattedDate && (
+                            <div className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-white border border-gray-200 px-2 py-0.5 text-[10px] font-semibold text-gray-600 shadow-2xs">
+                              <FaCalendarAlt className="h-2.5 w-2.5 text-gray-400" />
+                              <span>{formattedDate}</span>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     );
                   })}
@@ -625,42 +768,60 @@ const RequestReturnPage = () => {
             {/* Scheduled Pickup & Refund Details Cards */}
             <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
               {/* Pickup Details */}
-              {pickup && (
+              {hasPickupInfo && (
                 <div className="rounded-2xl border border-indigo-100 bg-indigo-50/40 p-4 text-xs">
                   <div className="flex items-center gap-2 font-extrabold text-indigo-900 mb-2">
                     <FaTruck className="h-4 w-4 text-indigo-600" />
                     <span>Scheduled Pickup</span>
                   </div>
-                  <p className="font-bold text-gray-900">
-                    {pickup.pickup_date} {pickup.pickup_time ? `· ${pickup.pickup_time}` : ""}
-                  </p>
-                  {pickup.pickup_address && (
+                  {[pickup.pickup_date, pickup.pickup_time].some(hasValue) ? (
+                    <p className="font-bold text-gray-900">
+                      {[pickup.pickup_date, pickup.pickup_time].filter(hasValue).join(" · ")}
+                    </p>
+                  ) : (
+                    <div className="flex items-center gap-1.5 text-[11px] text-indigo-800 font-medium bg-white/80 border border-indigo-100 rounded-lg px-2.5 py-1.5 mb-1.5">
+                      <FaClock className="h-3 w-3 text-indigo-500 shrink-0" />
+                      <span>Pickup will be scheduled once approved by admin.</span>
+                    </div>
+                  )}
+                  {(hasValue(pickupAddress?.name) || pickupAddressText) && (
                     <div className="mt-2 text-[11px] text-gray-600 border-t border-indigo-100/60 pt-2">
-                      <p className="font-bold text-gray-800">{pickup.pickup_address.name}</p>
-                      <p className="mt-0.5">
-                        {pickup.pickup_address.address_line || ""}{pickup.pickup_address.city ? `, ${pickup.pickup_address.city}` : ""}{pickup.pickup_address.state ? `, ${pickup.pickup_address.state}` : ""} - {pickup.pickup_address.pincode}
-                      </p>
+                      {hasValue(pickupAddress.name) && (
+                        <p className="font-bold text-gray-800">{pickupAddress.name}</p>
+                      )}
+                      {pickupAddressText && <p className="mt-0.5">{pickupAddressText}</p>}
                     </div>
                   )}
                 </div>
               )}
 
               {/* Refund Information */}
-              {refundInfo && (
+              {hasRefundInfo && (
                 <div className="rounded-2xl border border-emerald-100 bg-emerald-50/40 p-4 text-xs">
                   <div className="flex items-center gap-2 font-extrabold text-emerald-900 mb-2">
                     <FaMoneyBillWave className="h-4 w-4 text-emerald-600" />
                     <span>Refund Details</span>
                   </div>
-                  <div className="flex items-baseline justify-between">
-                    <span className="text-gray-600 font-medium">Refund Amount:</span>
-                    <span className="text-base font-black text-emerald-700">₹{parseFloat(refundInfo.refund_amount ?? 0).toFixed(2)}</span>
-                  </div>
-                  <div className="mt-2 text-[11px] text-gray-600 border-t border-emerald-100/60 pt-2 space-y-0.5">
-                    <p>Method: <span className="font-semibold text-gray-800">{refundInfo.refund_method}</span></p>
-                    {refundInfo.estimated_refund_time && (
-                      <p>Estimated Time: <span className="font-semibold text-gray-800">{refundInfo.estimated_refund_time}</span></p>
-                    )}
+                  {hasValue(refundInfo.refund_amount) && Number(refundInfo.refund_amount) > 0 && (
+                    <div className="mb-3 rounded-xl bg-white border border-emerald-200/80 p-2.5 flex items-center justify-between shadow-2xs">
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Total Refund</p>
+                        <p className="text-base font-black text-emerald-700">₹{parseFloat(refundInfo.refund_amount).toFixed(2)}</p>
+                      </div>
+                      {hasValue(refundInfo.refund_status) && (
+                        <span className="rounded-full bg-amber-100 border border-amber-200 px-2.5 py-0.5 text-[10px] font-bold text-amber-800">
+                          {refundInfo.refund_status}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  <div className="space-y-1.5 border-t border-emerald-100/60 pt-2 text-[11px] text-gray-600">
+                    {refundFields.map(([label, value]) => (
+                      <p key={label} className="flex justify-between gap-3">
+                        <span>{label}:</span>
+                        <span className="break-all text-right font-semibold text-gray-800">{value}</span>
+                      </p>
+                    ))}
                   </div>
                 </div>
               )}
@@ -675,7 +836,7 @@ const RequestReturnPage = () => {
                 <div className="space-y-2">
                   {retItems.map((item, idx) => (
                     <div key={idx} className="flex items-center gap-3 text-xs">
-                      {item.image ? (
+                      {hasValue(item.image) ? (
                         <img
                           src={buildAssetUrl(item.image)}
                           alt={item.product_name}
@@ -687,8 +848,15 @@ const RequestReturnPage = () => {
                         </div>
                       )}
                       <div className="min-w-0 flex-1">
-                        <p className="font-bold text-gray-900 truncate">{item.product_name}</p>
-                        <p className="text-[11px] text-gray-500">Quantity: {item.quantity}</p>
+                        {hasValue(item.product_name ?? item.name ?? item.product?.name) && (
+                          <p className="font-bold text-gray-900 truncate">{item.product_name ?? item.name ?? item.product?.name}</p>
+                        )}
+                        {hasValue(item.quantity) && (
+                          <p className="text-[11px] text-gray-500">
+                            Quantity: {item.quantity}
+                            {getItemUnitLabel(item) ? ` · ${getItemUnitLabel(item)}` : ""}
+                          </p>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -723,7 +891,7 @@ const RequestReturnPage = () => {
   const orderId = resolvedOrder.order_id ?? resolvedOrder.id;
   const orderNumber = resolvedOrder.order_number ?? `#${orderId}`;
   const placedAt = resolvedOrder.placed_at ?? resolvedOrder.created_at;
-  const items = resolvedOrder.items ?? [];
+  const items = (resolvedOrder.items ?? []).filter((it) => !it.is_return_requested);
 
   return (
     <div className="min-h-screen bg-gray-50/70 pb-20 pt-6">
@@ -850,7 +1018,7 @@ const RequestReturnPage = () => {
                     const price = parseFloat(item.unit_price ?? item.price ?? item.selling_price ?? 0);
                     const itemName = item.product_name ?? item.name ?? "Fresh Produce";
                     const itemImg = item.product_image ?? item.image;
-                    const variant = item.variant_name ?? item.variant ?? "";
+                    const variant = getItemUnitLabel(item);
 
                     return (
                       <div
@@ -1093,7 +1261,12 @@ const RequestReturnPage = () => {
                           inputMode="numeric"
                           pattern="[0-9]*"
                           placeholder="e.g. 123456789012"
-                          className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-800 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+                          aria-invalid={bankValidationIssue?.field === "bank_account_number"}
+                          className={`w-full rounded-xl border bg-white px-3 py-2 text-xs text-gray-800 outline-none ${
+                            bankValidationIssue?.field === "bank_account_number"
+                              ? "border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-500"
+                              : "border-gray-200 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+                          }`}
                         />
                       </div>
                       <div>
@@ -1105,10 +1278,15 @@ const RequestReturnPage = () => {
                           value={bankIfscCode}
                           onChange={(e) => setBankIfscCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
                           placeholder="e.g. HDFC0000123"
-                          className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs uppercase text-gray-800 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
                           minLength={MAX_BANK_IFSC_CODE_LENGTH}
                           maxLength={MAX_BANK_IFSC_CODE_LENGTH}
                           pattern="[A-Za-z]{4}0[A-Za-z0-9]{6}"
+                          aria-invalid={bankValidationIssue?.field === "bank_ifsc_code"}
+                          className={`w-full rounded-xl border bg-white px-3 py-2 text-xs uppercase text-gray-800 outline-none ${
+                            bankValidationIssue?.field === "bank_ifsc_code"
+                              ? "border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-500"
+                              : "border-gray-200 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+                          }`}
                         />
                       </div>
                       <div>
@@ -1122,7 +1300,12 @@ const RequestReturnPage = () => {
                           minLength={2}
                           maxLength={MAX_BANK_ACCOUNT_HOLDER_LENGTH}
                           placeholder="Name as per bank records"
-                          className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-800 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+                          aria-invalid={bankValidationIssue?.field === "bank_account_holder"}
+                          className={`w-full rounded-xl border bg-white px-3 py-2 text-xs text-gray-800 outline-none ${
+                            bankValidationIssue?.field === "bank_account_holder"
+                              ? "border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-500"
+                              : "border-gray-200 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+                          }`}
                         />
                       </div>
                       <div>
@@ -1136,7 +1319,12 @@ const RequestReturnPage = () => {
                           minLength={2}
                           maxLength={MAX_BANK_NAME_LENGTH}
                           placeholder="e.g. HDFC Bank"
-                          className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-800 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+                          aria-invalid={bankValidationIssue?.field === "bank_name"}
+                          className={`w-full rounded-xl border bg-white px-3 py-2 text-xs text-gray-800 outline-none ${
+                            bankValidationIssue?.field === "bank_name"
+                              ? "border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-500"
+                              : "border-gray-200 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+                          }`}
                         />
                       </div>
                     </div>

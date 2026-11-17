@@ -18,6 +18,7 @@ const CheckoutEditModal = ({ address, loading, onSubmit, onCancel }) => {
     name: address?.name || "",
     mobile: address?.mobile || address?.phone || "",
     email: address?.email || "",
+    gstin: address?.gstin || address?.gst_number || "",
     address_type: address?.address_type || address?.type || "Home",
     address: address?.address || address?.street || "",
     city: address?.city || "",
@@ -84,6 +85,7 @@ const CheckoutEditModal = ({ address, loading, onSubmit, onCancel }) => {
       clean = value.replace(/[^a-zA-Z\s]/g, "");
     else if (name === "name") clean = value.replace(/[^a-zA-Z\s]/g, "");
     else if (name === "address") clean = value.slice(0, MAX_ADDRESS_LENGTH);
+    else if (name === "gstin") clean = value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 15);
 
     const final = type === "checkbox" ? checked : clean;
     setForm((p) => name === 'pincode' && clean.length !== 6
@@ -257,6 +259,21 @@ const CheckoutEditModal = ({ address, loading, onSubmit, onCancel }) => {
               )}
             </div>
 
+            <div>
+              <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-gray-600">
+                GSTIN (Optional)
+              </label>
+              <input
+                name="gstin"
+                value={form.gstin || ""}
+                onChange={handleChange}
+                maxLength={15}
+                autoCapitalize="characters"
+                className={inputClass("gstin")}
+                placeholder="For a GST invoice"
+              />
+            </div>
+
             {/* Address Type (Home / Work / Other) */}
             <div>
               <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-gray-600">
@@ -286,7 +303,7 @@ const CheckoutEditModal = ({ address, loading, onSubmit, onCancel }) => {
               </div>
             </div>
 
-            {/* Street / Flat Address (Max 30 characters) */}
+            {/* Street / Flat Address (Max 100 characters) */}
             <div>
               <div className="mb-1 flex items-center justify-between">
                 <label className="text-xs font-bold uppercase tracking-wider text-gray-600">

@@ -24,6 +24,7 @@ import {
   FaMapMarkerAlt,
   FaBell,
   FaGift,
+  FaStar,
 } from "react-icons/fa";
 
 const Header = () => {
@@ -43,6 +44,7 @@ const Header = () => {
     logout,
     openAuthModal,
     userLocation,
+    user_addresses,
     openLocationModal,
     serverNotifications,
     fetchNotifications,
@@ -53,8 +55,11 @@ const Header = () => {
   ).length;
 
   // Derive a human-readable location label from the resolved location
-  const locationLabel = userLocation
-    ? (userLocation.area || userLocation.city || userLocation.pincode || 'My Location')
+  const defaultAddress = user_addresses?.find((address) => address.is_default);
+  const locationLabel = defaultAddress
+    ? (defaultAddress.city || defaultAddress.pincode || 'My Location')
+    : userLocation
+      ? (userLocation.area || userLocation.city || userLocation.pincode || 'My Location')
     : null;
 
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -172,6 +177,7 @@ const Header = () => {
               <LocationSelector
                 value={locationLabel || 'Set Location'}
                 onChange={openLocationModal}
+                disabled={Boolean(defaultAddress)}
               />
               <WishlistNavButton className="h-11 w-11 p-2.5" />
               <CartButton
@@ -389,6 +395,7 @@ const Header = () => {
                   { label: "Track Order", Icon: FaTruck, path: "/account/track" },
                   { label: "Wishlist", Icon: FaHeart, path: "/account/wishlist" },
                   { label: "Subscription", Icon: FaSyncAlt, path: "/account/subscriptions", auth: true },
+                  { label: "My Reviews", Icon: FaStar, path: "/account/reviews", auth: true },
                   { label: "My Account", Icon: FaUser, path: "/account/profile", auth: true },
                   { label: "About Us", Icon: FaInfoCircle, path: "/about" },
                   { label: "Contact Us", Icon: FaPhoneAlt, path: "/contact" },
@@ -473,6 +480,7 @@ const Header = () => {
                 <LocationSelector
                   value={locationLabel || 'Set Location'}
                   onChange={() => { openLocationModal(); setMobileOpen(false); }}
+                  disabled={Boolean(defaultAddress)}
                 />
               </div>
             </div>

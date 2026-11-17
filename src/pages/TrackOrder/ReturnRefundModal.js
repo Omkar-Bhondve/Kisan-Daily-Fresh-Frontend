@@ -5,7 +5,7 @@ import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import { buildAssetUrl } from "../../utils/api";
 import useStore from "../../store/useStore";
 import {
-  getBankTransferValidationError,
+  getBankTransferValidationIssue,
   MAX_BANK_ACCOUNT_NUMBER_LENGTH,
   MAX_BANK_ACCOUNT_HOLDER_LENGTH,
   MAX_BANK_IFSC_CODE_LENGTH,
@@ -13,6 +13,7 @@ import {
   RETURN_REASON_CODES,
   RETURN_TYPE_OPTIONS,
   REFUND_PREFERENCE_OPTIONS,
+  getItemUnitLabel,
 } from "../../store/slices/returnsSlice";
 
 const REASON_KEYS = Object.keys(RETURN_REASON_CODES);
@@ -49,6 +50,16 @@ const ReturnRefundModal = ({ order, onClose, onSuccess }) => {
   const [bankAccountHolder, setBankAccountHolder] = useState("");
   const [bankName, setBankName]                 = useState("");
   const [upiId, setUpiId]                       = useState("");
+  const [bankValidationAttempted, setBankValidationAttempted] = useState(false);
+  const bankValidationIssue =
+    bankValidationAttempted && refundPreference === "BANK_TRANSFER"
+      ? getBankTransferValidationIssue({
+          bank_account_number: bankAccountNumber,
+          bank_ifsc_code: bankIfscCode,
+          bank_account_holder: bankAccountHolder,
+          bank_name: bankName,
+        })
+      : null;
 
   const fileInputRef = useRef(null);
   const backdropRef  = useRef(null);
@@ -130,14 +141,15 @@ const ReturnRefundModal = ({ order, onClose, onSuccess }) => {
 
     // Validate refund-method-specific fields
     if (refundPreference === "BANK_TRANSFER") {
-      const bankValidationError = getBankTransferValidationError({
+      setBankValidationAttempted(true);
+      const bankValidationIssue = getBankTransferValidationIssue({
         bank_account_number: bankAccountNumber,
         bank_ifsc_code: bankIfscCode,
         bank_account_holder: bankAccountHolder,
         bank_name: bankName,
       });
-      if (bankValidationError) {
-        setLocalError(bankValidationError);
+      if (bankValidationIssue) {
+        setLocalError(bankValidationIssue.message);
         return;
       }
     } else if (refundPreference === "UPI") {
@@ -284,7 +296,10 @@ const ReturnRefundModal = ({ order, onClose, onSuccess }) => {
                       {/* Product details */}
                       <div className="flex-1 min-w-0">
                         <p className="line-clamp-1 font-semibold text-sm text-gray-900">{itemName}</p>
-                        <p className="text-xs text-gray-400 mt-0.5">Qty: {itemQty}</p>
+                        <p className="text-xs text-gray-400 mt-0.5">
+                          Qty: {itemQty}
+                          {getItemUnitLabel(item) ? ` · ${getItemUnitLabel(item)}` : ""}
+                        </p>
                       </div>
                       <p className="shrink-0 font-bold text-sm text-gray-700">
                         &#8377;{(itemPrice * itemQty).toFixed(2)}
@@ -464,7 +479,12 @@ const ReturnRefundModal = ({ order, onClose, onSuccess }) => {
                   maxLength={MAX_BANK_ACCOUNT_NUMBER_LENGTH}
                   inputMode="numeric"
                   pattern="[0-9]*"
-                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-800 placeholder-gray-400 focus:border-primary-400 focus:outline-none"
+                  aria-invalid={bankValidationIssue?.field === "bank_account_number"}
+                  className={`w-full rounded-xl border bg-white px-3 py-2 text-xs text-gray-800 placeholder-gray-400 focus:outline-none ${
+                    bankValidationIssue?.field === "bank_account_number"
+                      ? "border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-500"
+                      : "border-gray-200 focus:border-primary-400"
+                  }`}
                 />
                 <input
                   type="text"
@@ -472,7 +492,12 @@ const ReturnRefundModal = ({ order, onClose, onSuccess }) => {
                   value={bankIfscCode}
                   onChange={(e) => setBankIfscCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
                   maxLength={MAX_BANK_IFSC_CODE_LENGTH}
-                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-800 placeholder-gray-400 focus:border-primary-400 focus:outline-none uppercase"
+                  aria-invalid={bankValidationIssue?.field === "bank_ifsc_code"}
+                  className={`w-full rounded-xl border bg-white px-3 py-2 text-xs text-gray-800 placeholder-gray-400 focus:outline-none uppercase ${
+                    bankValidationIssue?.field === "bank_ifsc_code"
+                      ? "border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-500"
+                      : "border-gray-200 focus:border-primary-400"
+                  }`}
                 />
                 <input
                   type="text"
@@ -480,7 +505,12 @@ const ReturnRefundModal = ({ order, onClose, onSuccess }) => {
                   value={bankAccountHolder}
                   onChange={(e) => setBankAccountHolder(e.target.value)}
                   maxLength={MAX_BANK_ACCOUNT_HOLDER_LENGTH}
-                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-800 placeholder-gray-400 focus:border-primary-400 focus:outline-none"
+                  aria-invalid={bankValidationIssue?.field === "bank_account_holder"}
+                  className={`w-full rounded-xl border bg-white px-3 py-2 text-xs text-gray-800 placeholder-gray-400 focus:outline-none ${
+                    bankValidationIssue?.field === "bank_account_holder"
+                      ? "border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-500"
+                      : "border-gray-200 focus:border-primary-400"
+                  }`}
                 />
                 <input
                   type="text"
@@ -488,7 +518,12 @@ const ReturnRefundModal = ({ order, onClose, onSuccess }) => {
                   value={bankName}
                   onChange={(e) => setBankName(e.target.value)}
                   maxLength={MAX_BANK_NAME_LENGTH}
-                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-800 placeholder-gray-400 focus:border-primary-400 focus:outline-none"
+                  aria-invalid={bankValidationIssue?.field === "bank_name"}
+                  className={`w-full rounded-xl border bg-white px-3 py-2 text-xs text-gray-800 placeholder-gray-400 focus:outline-none ${
+                    bankValidationIssue?.field === "bank_name"
+                      ? "border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-500"
+                      : "border-gray-200 focus:border-primary-400"
+                  }`}
                 />
               </div>
             )}
