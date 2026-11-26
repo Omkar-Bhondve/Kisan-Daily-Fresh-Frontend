@@ -15,6 +15,7 @@ import {
   labelFrom,
   formatVariantSize,
   formatMeasure,
+  getSubscriptionDailyQuantity,
   formatSubscriptionFrequency,
   formatSubscriptionPayment,
   formatDeliverySlot,
@@ -103,7 +104,7 @@ const SubscriptionCard = ({
             <div className="rounded-xl bg-gray-50 px-2.5 py-2 sm:px-3">
               <p className="font-bold uppercase tracking-wide text-gray-400 sm:normal-case sm:tracking-normal">{twiceDaily ? "Daily total" : "Per delivery"}</p>
               <p className="font-extrabold text-gray-800">
-                {formatMeasure(subscription.quantity, subscription.quantity_unit || subscription.unit_name)}
+                {formatMeasure(getSubscriptionDailyQuantity(subscription))}
               </p>
             </div>
             <div className="rounded-xl bg-gray-50 px-2.5 py-2 sm:px-3">

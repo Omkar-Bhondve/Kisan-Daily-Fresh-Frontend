@@ -33,7 +33,7 @@ const CartStickyFooter = ({
             {cartLoading && grandTotal === 0 ? (
               <Skeleton width={80} height={24} borderRadius={6} />
             ) : (
-              <span className="text-lg sm:text-xl font-black text-[#046a38]">
+              <span className="text-lg sm:text-xl font-black text-[#046a38] transition-all duration-300 ease-out">
                 ₹{grandTotal.toFixed(2)}
               </span>
             )}
@@ -47,7 +47,7 @@ const CartStickyFooter = ({
             {countUnknown ? (
               <Skeleton width={48} height={16} borderRadius={4} />
             ) : (
-              <span className="text-xs font-bold text-gray-900">
+              <span className="text-xs font-bold text-gray-900 transition-all duration-300 ease-out">
                 {cartCount} {cartCount === 1 ? "Item" : "Items"}
               </span>
             )}

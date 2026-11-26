@@ -11,6 +11,7 @@ import {
   formatDate,
   formatDeliverySlot,
   formatMeasure,
+  getSubscriptionDailyQuantity,
   formatSubscriptionFrequency,
   formatSubscriptionPayment,
   formatVariantSize,
@@ -48,6 +49,7 @@ const SubscriptionRoutePage = () => {
   const [activeTab, setActiveTab] = useState("details");
   const [otpRequested, setOtpRequested] = useState(false);
   const [otpSending, setOtpSending] = useState(false);
+  const [otpError, setOtpError] = useState(false);
   const [form, setForm] = useState(null);
   const [formSubscriptionId, setFormSubscriptionId] = useState(null);
   const [pauseForm, setPauseForm] = useState({
@@ -69,6 +71,8 @@ const SubscriptionRoutePage = () => {
     if (String(formSubscriptionId) === String(subscriptionId)) return;
     setForm({
       quantity: Math.max(1, Math.round(Number(subscription.quantity || 1))),
+      morning_quantity: Math.max(1, Math.round(Number(subscription.morning_quantity || 1))),
+      evening_quantity: Math.max(1, Math.round(Number(subscription.evening_quantity || 1))),
       plan_type: subscription.plan_type || "monthly",
       otp: "",
     });
@@ -96,6 +100,7 @@ const SubscriptionRoutePage = () => {
   const handleSendOtp = async () => {
     setOtpSending(true);
     setOtpRequested(false);
+    setOtpError(false);
     updateForm("otp", "");
     try {
       const result = await sendSubscriptionModifyOtp(subscriptionId);
@@ -108,13 +113,19 @@ const SubscriptionRoutePage = () => {
     }
   };
 
+  const isTwiceADay = String(subscription?.frequency || "").toLowerCase() === "twice_a_day";
+
   const handleEditSubmit = async (event) => {
     event.preventDefault();
     if (!otpRequested || !form?.otp?.trim()) {
+      setOtpError(true);
       toast.error("Request and enter the verification OTP first");
       return;
     }
-    const quantityChanged = Number(form.quantity) !== Number(subscription.quantity);
+    const quantityChanged = isTwiceADay
+      ? Number(form.morning_quantity) !== Number(subscription.morning_quantity) ||
+        Number(form.evening_quantity) !== Number(subscription.evening_quantity)
+      : Number(form.quantity) !== Number(subscription.quantity);
     const planChanged = form.plan_type !== subscription.plan_type;
     if (!quantityChanged && !planChanged) {
       toast("There are no changes to save");
@@ -122,10 +133,18 @@ const SubscriptionRoutePage = () => {
     }
     try {
       if (quantityChanged) {
-        await changeSubscriptionQuantity(subscriptionId, {
-          quantity: Math.max(1, Math.round(Number(form.quantity || 1))),
-          otp: form.otp,
-        });
+        await changeSubscriptionQuantity(subscriptionId,
+          isTwiceADay
+            ? {
+                morning_quantity: Math.max(1, Math.round(Number(form.morning_quantity || 1))),
+                evening_quantity: Math.max(1, Math.round(Number(form.evening_quantity || 1))),
+                otp: form.otp,
+              }
+            : {
+                quantity: Math.max(1, Math.round(Number(form.quantity || 1))),
+                otp: form.otp,
+              }
+        );
       }
       if (planChanged) {
         await changeSubscriptionPlan(subscriptionId, {
@@ -136,11 +155,14 @@ const SubscriptionRoutePage = () => {
       const refreshedSubscription = await fetchSubscriptionDetail(subscriptionId);
       setForm({
         quantity: Math.max(1, Math.round(Number(refreshedSubscription.quantity || 1))),
+        morning_quantity: Math.max(1, Math.round(Number(refreshedSubscription.morning_quantity || 1))),
+        evening_quantity: Math.max(1, Math.round(Number(refreshedSubscription.evening_quantity || 1))),
         plan_type: refreshedSubscription.plan_type || "monthly",
         otp: "",
       });
       setOtpRequested(false);
       toast.success("Subscription updated");
+      navigate(`/account/subscriptions/${subscriptionId}/view`, { replace: true });
     } catch (error) {
       toast.error(error.message || "Could not update subscription");
     }
@@ -228,58 +250,103 @@ const SubscriptionRoutePage = () => {
               <form onSubmit={handleEditSubmit} className={`${panelClass} space-y-5`}>
                 <div>
                   <h2 className="text-lg font-extrabold text-gray-900">Edit quantity or plan</h2>
-                  <p className="mt-1 text-xs text-gray-500">The form is limited to fields supported by the subscription edit API.</p>
+                  <p className="mt-1 text-xs text-gray-500">Adjust your delivery quantity or choose a plan that works better for you.</p>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
-                <Field label={`Quantity (${subscription.quantity_unit || subscription.unit_name || "unit"})`}>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => updateForm("quantity", Math.max(1, Number(form.quantity || 1) - 1))}
-                      disabled={Number(form.quantity) <= 1}
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white text-base font-bold text-gray-700 transition hover:bg-gray-100 disabled:opacity-40"
-                    >
-                      −
-                    </button>
-                    <input
-                      type="number"
-                      min="1"
-                      step="1"
-                      required
-                      value={form.quantity}
-                      onChange={(event) => {
-                        const val = event.target.value;
-                        if (val === "") {
-                          updateForm("quantity", "");
-                          return;
-                        }
-                        const parsed = parseInt(val, 10);
-                        updateForm("quantity", isNaN(parsed) ? 1 : Math.max(1, parsed));
-                      }}
-                      onBlur={() => {
-                        if (!form.quantity || Number(form.quantity) < 1) {
-                          updateForm("quantity", 1);
-                        }
-                      }}
-                      className={`${inputClass} text-center font-bold`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => updateForm("quantity", Number(form.quantity || 1) + 1)}
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white text-base font-bold text-gray-700 transition hover:bg-gray-100"
-                    >
-                      +
-                    </button>
-                  </div>
-                </Field>
+                {isTwiceADay ? (
+                  <>
+                    {[["morning_quantity", "Morning Quantity"], ["evening_quantity", "Evening Quantity"]].map(([field, label]) => (
+                      <Field key={field} label={`${label} (${subscription.quantity_unit || subscription.unit_name || "unit"})`}>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => updateForm(field, Math.max(1, Number(form[field] || 1) - 1))}
+                            disabled={Number(form[field]) <= 1}
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white text-base font-bold text-gray-700 transition hover:bg-gray-100 disabled:opacity-40"
+                          >−</button>
+                          <input
+                            type="number"
+                            min="1"
+                            step="1"
+                            required
+                            value={form[field]}
+                            onChange={(event) => {
+                              const val = event.target.value;
+                              if (val === "") { updateForm(field, ""); return; }
+                              const parsed = parseInt(val, 10);
+                              updateForm(field, isNaN(parsed) ? 1 : Math.max(1, parsed));
+                            }}
+                            onBlur={() => { if (!form[field] || Number(form[field]) < 1) updateForm(field, 1); }}
+                            className={`${inputClass} text-center font-bold`}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => updateForm(field, Number(form[field] || 1) + 1)}
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white text-base font-bold text-gray-700 transition hover:bg-gray-100"
+                          >+</button>
+                        </div>
+                      </Field>
+                    ))}
+                  </>
+                ) : (
+                  <Field label={`Quantity (${subscription.quantity_unit || subscription.unit_name || "unit"})`}>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => updateForm("quantity", Math.max(1, Number(form.quantity || 1) - 1))}
+                        disabled={Number(form.quantity) <= 1}
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white text-base font-bold text-gray-700 transition hover:bg-gray-100 disabled:opacity-40"
+                      >−</button>
+                      <input
+                        type="number"
+                        min="1"
+                        step="1"
+                        required
+                        value={form.quantity}
+                        onChange={(event) => {
+                          const val = event.target.value;
+                          if (val === "") { updateForm("quantity", ""); return; }
+                          const parsed = parseInt(val, 10);
+                          updateForm("quantity", isNaN(parsed) ? 1 : Math.max(1, parsed));
+                        }}
+                        onBlur={() => { if (!form.quantity || Number(form.quantity) < 1) updateForm("quantity", 1); }}
+                        className={`${inputClass} text-center font-bold`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => updateForm("quantity", Number(form.quantity || 1) + 1)}
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white text-base font-bold text-gray-700 transition hover:bg-gray-100"
+                      >+</button>
+                    </div>
+                  </Field>
+                )}
                 <Field label="Plan"><SelectField value={form.plan_type} onChange={(event) => updateForm("plan_type", event.target.value)}>{plans.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</SelectField></Field>
                 </div>
                 <div className="rounded-xl border border-primary-100 bg-primary-50 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div><p className="text-sm font-extrabold text-gray-900">Verify your changes</p><p className="mt-1 text-xs text-gray-600">An OTP is required by the subscription edit API.</p></div>
+                    <div><p className="text-sm font-extrabold text-gray-900">Verify your changes</p><p className="mt-1 text-xs text-gray-600">For your security, enter the verification code sent to your registered mobile number.</p></div>
                     <button type="button" onClick={handleSendOtp} disabled={otpSending || actionLoading} className={`${buttonClass} bg-white text-primary-700`}>{otpSending ? "Sending…" : otpRequested ? "Resend OTP" : "Send OTP"}</button>
                   </div>
-                  <input className={`${inputClass} mt-3 max-w-sm`} inputMode="numeric" autoComplete="one-time-code" maxLength={8} placeholder="Enter OTP" value={form.otp} onChange={(event) => updateForm("otp", event.target.value.replace(/\D/g, ""))} required />
+                  <input
+                    className={`${inputClass} mt-3 max-w-sm ${otpError ? "!border-red-500 focus:!border-red-500 focus:!ring-red-100" : ""}`}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={8}
+                    placeholder="Enter OTP"
+                    value={form.otp}
+                    aria-invalid={otpError}
+                    aria-describedby={otpError ? "subscription-otp-error" : undefined}
+                    onChange={(event) => {
+                      const otp = event.target.value.replace(/\D/g, "");
+                      updateForm("otp", otp);
+                      if (otpRequested && otp.trim()) setOtpError(false);
+                    }}
+                  />
+                  {otpError && (
+                    <p id="subscription-otp-error" className="mt-1 text-xs font-medium text-red-600" role="alert">
+                      Request and enter the verification code before saving.
+                    </p>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-2"><button type="button" onClick={() => navigate(`/account/subscriptions/${subscriptionId}/view`)} className={`${buttonClass} border border-gray-200 text-gray-700`}>Back</button><button type="submit" disabled={actionLoading} className={`${buttonClass} bg-primary-600 text-white hover:bg-primary-700`}>{actionLoading ? "Saving…" : "Save changes"}</button></div>
               </form>
@@ -288,7 +355,7 @@ const SubscriptionRoutePage = () => {
 
           {action === "pause" && (
             <form onSubmit={handlePauseSubmit} className={`${panelClass} space-y-5`}>
-              <p className="text-sm text-gray-600">Choose the dates when deliveries should be paused. Your subscription details will refresh from the API after the request completes.</p>
+              <p className="text-sm text-gray-600">Choose the dates when deliveries should be paused. Your subscription details will update once the pause is confirmed.</p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Pause from"><input type="date" min={tomorrowIso()} value={pauseForm.pause_from} onChange={(event) => setPauseForm((current) => ({ ...current, pause_from: event.target.value, pause_to: current.pause_to < event.target.value ? event.target.value : current.pause_to }))} className={inputClass} required /></Field>
                 <Field label="Pause to"><input type="date" min={pauseForm.pause_from || tomorrowIso()} value={pauseForm.pause_to} onChange={(event) => setPauseForm((current) => ({ ...current, pause_to: event.target.value }))} className={inputClass} required /></Field>
@@ -313,8 +380,8 @@ const SubscriptionRoutePage = () => {
                         ["Variant", formatVariantSize(subscription)],
                         [
                           String(subscription.frequency).toLowerCase() === "twice_a_day" ? "Daily total" : "Quantity per delivery",
-                          hasValue(subscription.quantity)
-                            ? formatMeasure(subscription.quantity, subscription.quantity_unit || subscription.unit_name)
+                          hasValue(getSubscriptionDailyQuantity(subscription))
+                            ? formatMeasure(getSubscriptionDailyQuantity(subscription))
                             : null,
                         ],
                         ["Frequency", hasValue(subscription.frequency) ? formatSubscriptionFrequency(subscription.frequency) : null],

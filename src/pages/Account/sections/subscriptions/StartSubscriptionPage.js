@@ -13,6 +13,7 @@ import {
   tomorrowIso,
   price,
   getAddressId,
+  calculateEstimatedPlanTotal,
 } from "./subscriptionUtils";
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -245,8 +246,14 @@ const StartSubscriptionPage = ({
   );
 
   const estimatedPlanTotal = useMemo(
-    () => pricePerDelivery * estimatedDeliveryCount,
-    [pricePerDelivery, estimatedDeliveryCount],
+    () =>
+      calculateEstimatedPlanTotal({
+        cycleCost: pricePerDelivery,
+        frequency: form.frequency,
+        durationDays: selectedPlan?.duration_days,
+        estimatedDeliveryCount,
+      }),
+    [pricePerDelivery, form.frequency, selectedPlan, estimatedDeliveryCount],
   );
 
   const selectProduct = (product) => {
@@ -1136,15 +1143,15 @@ const StartSubscriptionPage = ({
                     {form.frequency === "twice_a_day" ? (
                       <>
                         <div className="flex items-center justify-between text-gray-600">
-                          <span>Morning qty × price</span>
+                          <span>Morning units × price</span>
                           <span className="font-extrabold text-gray-900">
-                            {form.morning_quantity} × {price(selectedVariant?.discount_price || 0)}
+                            {formatQuantityLimit(getVariantUnitsForQuantity(form.morning_quantity, form.quantity_unit, selectedVariant))} × {price(selectedVariant?.discount_price || 0)}
                           </span>
                         </div>
                         <div className="flex items-center justify-between text-gray-600">
-                          <span>Evening qty × price</span>
+                          <span>Evening units × price</span>
                           <span className="font-extrabold text-gray-900">
-                            {form.evening_quantity} × {price(selectedVariant?.discount_price || 0)}
+                            {formatQuantityLimit(getVariantUnitsForQuantity(form.evening_quantity, form.quantity_unit, selectedVariant))} × {price(selectedVariant?.discount_price || 0)}
                           </span>
                         </div>
                       </>

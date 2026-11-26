@@ -318,6 +318,9 @@ export const createSubscriptionsSlice = (set, get) => ({
           plan_type: payload.plan_type,
           ...(payload.frequency === "twice_a_day"
             ? {
+                quantity:
+                  Number(payload.morning_quantity) +
+                  Number(payload.evening_quantity),
                 morning_slot: payload.morning_slot,
                 morning_quantity: Number(payload.morning_quantity),
                 evening_slot: payload.evening_slot,
@@ -521,12 +524,21 @@ export const createSubscriptionsSlice = (set, get) => ({
     set({ subscription_action_loading: true });
 
     try {
+      const isTwiceADay = payload.morning_quantity != null || payload.evening_quantity != null;
+      const body = isTwiceADay
+        ? {
+            morning_quantity: Number(payload.morning_quantity),
+            evening_quantity: Number(payload.evening_quantity),
+            quantity: Number(payload.morning_quantity) + Number(payload.evening_quantity),
+            otp: String(payload.otp || "").trim(),
+          }
+        : {
+            quantity: Number(payload.quantity),
+            otp: String(payload.otp || "").trim(),
+          };
       const json = await apiFetch(`${SUBSCRIPTIONS_BASE}/${subscriptionId}/quantity`, {
         method: "PATCH",
-        body: {
-          quantity: Number(payload.quantity),
-          otp: String(payload.otp || "").trim(),
-        },
+        body,
       });
 
       let updated;

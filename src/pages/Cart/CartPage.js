@@ -795,7 +795,7 @@ const CartPage = () => {
           cartCount={cart_meta?.total_items ?? cart_count}
           cartLoading={cart_loading}
           onCheckout={handleCheckout}
-          loading={checkingStock || stockCheckLoading}
+          loading={checkingStock}
           checkoutBlocked={hasUnavailableCartItems}
           isAuthenticated={isAuthenticated}
         />

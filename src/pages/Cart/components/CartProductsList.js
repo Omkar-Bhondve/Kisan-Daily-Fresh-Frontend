@@ -381,7 +381,10 @@ const CartProductsList = ({
                 {/* Controls: qty stepper + wishlist */}
                 <div className="flex items-center gap-2 shrink-0">
                   {/* Qty stepper with inline loading feedback */}
-                  <div className="flex items-center rounded-lg border border-gray-300 bg-white overflow-hidden shadow-2xs">
+                  <div
+                    className="flex items-center rounded-lg border border-gray-300 bg-white overflow-hidden shadow-2xs"
+                    aria-busy={isUpdatingThisItem}
+                  >
                     <button
                       type="button"
                       onClick={() => handleDecrement(item)}
@@ -392,13 +395,13 @@ const CartProductsList = ({
                       -
                     </button>
                     <div className="flex h-7 w-8 items-center justify-center bg-gray-50/50">
-                      {isUpdatingThisItem ? (
-                        <SonnerSpinner size={14} color="#046a38" />
-                      ) : (
-                        <span className="text-xs font-bold text-gray-900">
-                          {item.quantity}
-                        </span>
-                      )}
+                      <span
+                        className="text-xs font-bold tabular-nums text-gray-900 transition-all duration-200 ease-out"
+                        aria-live="polite"
+                        aria-atomic="true"
+                      >
+                        {item.quantity}
+                      </span>
                     </div>
                     <button
                       type="button"

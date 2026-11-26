@@ -9,16 +9,16 @@ export const ORDER_STATUSES = {
   ACCEPTED:   { label: 'Accepted',         step: 2 },
   CONFIRMED:  { label: 'Confirmed',        step: 2 },
   PROCESSING: { label: 'Being Prepared',   step: 3 },
-  SHIPPED:    { label: 'Out for Delivery', step: 4 },
-  DELIVERED:  { label: 'Delivered',        step: 5 },
+  SHIPPED:    { label: 'Out for Delivery', step: 3 },
+  DELIVERED:  { label: 'Delivered',        step: 4 },
   CANCELLED:  { label: 'Cancelled',        step: 0 },
   // Lowercase aliases (legacy / mock data)
   pending:    { label: 'Order Placed',     step: 1 },
   accepted:   { label: 'Accepted',         step: 2 },
   confirmed:  { label: 'Confirmed',        step: 2 },
   processing: { label: 'Being Prepared',   step: 3 },
-  shipped:    { label: 'Out for Delivery', step: 4 },
-  delivered:  { label: 'Delivered',        step: 5 },
+  shipped:    { label: 'Out for Delivery', step: 3 },
+  delivered:  { label: 'Delivered',        step: 4 },
   cancelled:  { label: 'Cancelled',        step: 0 },
 };
 
@@ -32,7 +32,6 @@ export const getOrderStatusLabel = (status) => {
 export const TIMELINE_STEPS = [
   { step: 1, label: 'Order Placed'     },
   { step: 2, label: 'Confirmed'        },
-  { step: 3, label: 'Being Prepared'   },
-  { step: 4, label: 'Out for Delivery' },
-  { step: 5, label: 'Delivered'        },
+  { step: 3, label: 'Out for Delivery' },
+  { step: 4, label: 'Delivered'        },
 ];

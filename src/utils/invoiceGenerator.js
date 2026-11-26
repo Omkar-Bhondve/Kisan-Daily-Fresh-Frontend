@@ -366,6 +366,8 @@ export const buildSingleInvoiceHtml = (order) => {
 
   const displaySubtotal = apiSubtotal  ?? totalTaxable;
   const displayTax      = apiTaxAmount ?? totalGst;
+  const displayMrp      = order.mrp_total != null ? parseFloat(order.mrp_total) : displaySubtotal;
+  const displayItemDiscount = Math.max(0, displayMrp - displaySubtotal);
   // Final bill: prefer API total, else items subtotal + tax + delivery
   const finalBill = apiTotal ?? (displaySubtotal + displayTax + deliveryCharge);
 
@@ -479,9 +481,10 @@ export const buildSingleInvoiceHtml = (order) => {
           </td>
           <td class="inv-summary-right">
             <table class="inv-totals-table">
-              <tr><td>Sub Total</td><td class="right">&#8377; ${formatNumber(displaySubtotal)}</td></tr>
-              <tr><td>Delivery Charge (${deliveryChargeLabel})</td><td class="right">&#8377; ${formatNumber(deliveryCharge)}</td></tr>
-              <tr><td>Taxable Amount</td><td class="right">&#8377; ${formatNumber(displaySubtotal)}</td></tr>
+              <tr><td>Item Total (MRP)</td><td class="right">&#8377; ${formatNumber(displayMrp)}</td></tr>
+              ${displayItemDiscount > 0 ? `<tr><td class="discount">Product Discount</td><td class="right discount">- &#8377; ${formatNumber(displayItemDiscount)}</td></tr>` : ""}
+              <tr><td>Subtotal</td><td class="right">&#8377; ${formatNumber(displaySubtotal)}</td></tr>
+              <tr><td>Delivery Charge</td><td class="right">&#8377; ${formatNumber(deliveryCharge)}</td></tr>
               <tr><td>Total GST</td><td class="right">&#8377; ${formatNumber(displayTax)}</td></tr>
             </table>
             <div class="inv-final-bill">
@@ -918,15 +921,16 @@ export const buildDynamicInvoiceHtml = (invoiceData) => {
 
   // Summary & Totals from API
   const totalItems = summary.total_items ?? items.length;
+  const itemTotalMrp = formatNumber(summary.item_total_mrp ?? 0);
+  const productDiscount = parseFloat(summary.product_discount ?? 0);
   const subTotal = formatNumber(summary.sub_total ?? 0);
+  const couponCode = summary.coupon_code || "";
+  const couponDiscount = parseFloat(summary.coupon_discount ?? 0);
   const deliveryCharge = formatNumber(summary.delivery_charge ?? 0);
-  const rawDeliveryLabel = summary.delivery_charge_label || "Delivery Charge";
-  const deliveryChargeLabel = rawDeliveryLabel.toLowerCase().includes("delivery") || rawDeliveryLabel.toLowerCase().includes("charge")
-    ? rawDeliveryLabel
-    : `Delivery Charge (${rawDeliveryLabel})`;
-  const discountAmount = parseFloat(summary.discount_amount ?? 0);
-  const taxableAmount = formatNumber(summary.taxable_amount ?? summary.sub_total ?? 0);
-  const totalGst = formatNumber(summary.total_gst ?? 0);
+  const deliveryChargeLabel = summary.delivery_charge_label || "Delivery Charge";
+  const totalGst = formatNumber(summary.total_gst ?? summary.tax_amount ?? 0);
+  const walletAmount = parseFloat(summary.wallet_amount ?? 0);
+  const totalSavings = parseFloat(summary.total_savings ?? 0);
   const finalBill = formatNumber(summary.final_bill ?? summary.grand_total ?? 0);
   const amountInWords = summary.amount_in_words || amountToWordsIndian(finalBill);
 
@@ -1041,11 +1045,14 @@ export const buildDynamicInvoiceHtml = (invoiceData) => {
           </td>
           <td class="inv-summary-right">
             <table class="inv-totals-table">
-              <tr><td>Sub Total</td><td class="right">&#8377; ${subTotal}</td></tr>
-              <tr><td>Taxable Amount</td><td class="right">&#8377; ${taxableAmount}</td></tr>
+              <tr><td>Item Total (MRP)</td><td class="right">&#8377; ${itemTotalMrp}</td></tr>
+              ${productDiscount > 0 ? `<tr><td class="discount">Product Discount</td><td class="right discount">- &#8377; ${formatNumber(productDiscount)}</td></tr>` : ""}
+              <tr><td>Subtotal</td><td class="right">&#8377; ${subTotal}</td></tr>
+              ${couponDiscount > 0 ? `<tr><td class="discount">Coupon Savings${couponCode ? ` (${couponCode})` : ""}</td><td class="right discount">- &#8377; ${formatNumber(couponDiscount)}</td></tr>` : ""}
+              <tr><td>GST / Tax</td><td class="right">&#8377; ${totalGst}</td></tr>
               <tr><td>${deliveryChargeLabel}</td><td class="right">&#8377; ${deliveryCharge}</td></tr>
-              ${discountAmount > 0 ? `<tr><td class="discount">Discount</td><td class="right discount">- &#8377; ${formatNumber(discountAmount)}</td></tr>` : ""}
-              <tr><td>Total GST</td><td class="right">&#8377; ${totalGst}</td></tr>
+              ${walletAmount > 0 ? `<tr><td class="discount">Wallet Credit</td><td class="right discount">- &#8377; ${formatNumber(walletAmount)}</td></tr>` : ""}
+              ${totalSavings > 0 ? `<tr><td class="discount">Total Savings</td><td class="right discount">&#8377; ${formatNumber(totalSavings)}</td></tr>` : ""}
             </table>
             <div class="inv-final-bill">
               <span class="inv-final-label">FINAL BILL</span>

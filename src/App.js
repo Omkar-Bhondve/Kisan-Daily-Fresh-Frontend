@@ -46,6 +46,7 @@ import { Toaster } from "react-hot-toast";
 import { Toaster as SonnerToaster } from "sonner";
 import "sonner/dist/styles.css";
 import { getCookie } from "./utils/cookies";
+import { connectSocket, disconnectSocket } from "./utils/socket";
 import "./index.css";
 
 function App() {
@@ -62,7 +63,10 @@ function App() {
       if (token && typeof fetchUserAddresses === "function") {
         fetchUserAddresses();
       }
+      // Connect real-time socket after auth resolves (no-op for guests)
+      connectSocket();
     });
+    return () => disconnectSocket();
   }, [checkAuth, loadGuestCart, fetchUserAddresses]);
 
   return (

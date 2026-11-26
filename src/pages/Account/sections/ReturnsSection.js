@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import useStore from "../../../store/useStore";
 import {
@@ -9,6 +9,7 @@ import {
   matchReturnStatus,
 } from "../../../store/slices/returnsSlice";
 import { buildAssetUrl } from "../../../utils/api";
+import { getSocket } from "../../../utils/socket";
 import {
   FaUndo,
   FaClock,
@@ -153,6 +154,37 @@ const ReturnDetailDrawer = ({ item, onClose }) => {
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = ""; };
   }, []);
+
+  // ── Real-time: silently refresh this drawer when its return updates ──
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket || !item) return;
+
+    const returnId   = item.return_id ?? item.return_request_id;
+    const returnRef  = item.return_ref ?? item.return_request_number;
+
+    const silentRefresh = (data) => {
+      // Only react to events that belong to this specific return
+      const matchesId  = data?.return_id  && String(data.return_id)  === String(returnId);
+      const matchesRef = data?.return_ref && String(data.return_ref) === String(returnRef);
+      if (!matchesId && !matchesRef) return;
+
+      if (!returnRef) return;
+      fetchReturnByRef(returnRef)
+        .then((d) => { if (d) setDetail(d); })
+        .catch(() => {}); // silent — don't overwrite existing detail on transient errors
+    };
+
+    socket.on('return_status_changed', silentRefresh);
+    socket.on('return_assigned',       silentRefresh);
+    socket.on('return_updated',        silentRefresh);
+
+    return () => {
+      socket.off('return_status_changed', silentRefresh);
+      socket.off('return_assigned',       silentRefresh);
+      socket.off('return_updated',        silentRefresh);
+    };
+  }, [item, fetchReturnByRef]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!detail) {
     return (
@@ -830,6 +862,24 @@ const ReturnsSection = () => {
       fetchReturns({ limit: 100, silent: true });
     }, 30_000);
     return () => clearInterval(id);
+  }, [fetchReturns]);
+
+  // ── Real-time: refresh the list when any return for this user changes ──
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket) return;
+
+    const silentRefresh = () => fetchReturns({ limit: 100, silent: true });
+
+    socket.on('return_status_changed', silentRefresh);
+    socket.on('return_assigned',       silentRefresh);
+    socket.on('return_updated',        silentRefresh);
+
+    return () => {
+      socket.off('return_status_changed', silentRefresh);
+      socket.off('return_assigned',       silentRefresh);
+      socket.off('return_updated',        silentRefresh);
+    };
   }, [fetchReturns]);
 
   // Tab switch handler: updates filter and URL query param immediately (client-side)

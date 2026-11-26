@@ -779,12 +779,6 @@ export const createCartSlice = (set, get) => ({
 
       if (json.data) {
         get().processCartResponse(json.data);
-        // Always follow up with a fetch that includes the active delivery context
-        // so delivery_options fees stay accurate after the item count changes.
-        const { active_pincode, active_delivery_type, active_address_id } = get();
-        if (active_delivery_type) {
-          await get().fetchCart(active_pincode, active_delivery_type, active_address_id);
-        }
       } else {
         const { active_pincode, active_delivery_type, active_address_id } = get();
         await get().fetchCart(active_pincode, active_delivery_type, active_address_id);
@@ -835,10 +829,6 @@ export const createCartSlice = (set, get) => ({
 
       if (json.data) {
         get().processCartResponse(json.data);
-        const { active_pincode, active_delivery_type, active_address_id } = get();
-        if (active_delivery_type) {
-          await get().fetchCart(active_pincode, active_delivery_type, active_address_id);
-        }
       } else {
         const { active_pincode, active_delivery_type, active_address_id } = get();
         await get().fetchCart(active_pincode, active_delivery_type, active_address_id);
@@ -882,11 +872,6 @@ export const createCartSlice = (set, get) => ({
 
       if (json.data) {
         get().processCartResponse(json.data);
-        // Follow up with delivery-context-aware fetch to refresh per-option fees
-        const { active_pincode, active_delivery_type, active_address_id } = get();
-        if (active_delivery_type) {
-          await get().fetchCart(active_pincode, active_delivery_type, active_address_id);
-        }
       } else {
         const { active_pincode, active_delivery_type, active_address_id } = get();
         await get().fetchCart(active_pincode, active_delivery_type, active_address_id);

@@ -18,6 +18,7 @@ import {
 } from "../../store/slices/returnsSlice";
 import toast from "react-hot-toast";
 import { buildAssetUrl } from "../../utils/api";
+import { getSocket } from "../../utils/socket";
 import {
   FaArrowLeft,
   FaUndo,
@@ -215,6 +216,48 @@ const RequestReturnPage = () => {
 
   // Success state holding full API response
   const [submittedReturn, setSubmittedReturn] = useState(null);
+
+  // ── Real-time: keep the success screen live while it's open ──
+  // When the admin updates the return (assigns pickup, approves, etc.) the
+  // confirmation page reflects the change instantly without a manual refresh.
+  useEffect(() => {
+    if (!submittedReturn) return;
+
+    const socket = getSocket();
+    if (!socket) return;
+
+    const returnId  = submittedReturn.return_id ?? submittedReturn.return_request_id;
+    const returnRef = submittedReturn.return_ref ?? submittedReturn.return_request_number;
+
+    const silentRefresh = async (data) => {
+      const matchesId  = data?.return_id  && String(data.return_id)  === String(returnId);
+      const matchesRef = data?.return_ref && String(data.return_ref) === String(returnRef);
+      if (!matchesId && !matchesRef) return;
+
+      // Prefer the full payload pushed by the server; fall back to a fetch
+      if (data?.return && typeof data.return === 'object') {
+        setSubmittedReturn((prev) => ({ ...prev, ...data.return }));
+        return;
+      }
+
+      if (!returnRef) return;
+      try {
+        const { fetchReturnByRef } = useStore.getState();
+        const fresh = await fetchReturnByRef(returnRef);
+        if (fresh) setSubmittedReturn(fresh);
+      } catch { /* silent */ }
+    };
+
+    socket.on('return_status_changed', silentRefresh);
+    socket.on('return_assigned',       silentRefresh);
+    socket.on('return_updated',        silentRefresh);
+
+    return () => {
+      socket.off('return_status_changed', silentRefresh);
+      socket.off('return_assigned',       silentRefresh);
+      socket.off('return_updated',        silentRefresh);
+    };
+  }, [submittedReturn?.return_id, submittedReturn?.return_ref]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Refund preference state ───────────────────────────────────────────────────
   const [refundPreference, setRefundPreference]       = useState("WALLET");

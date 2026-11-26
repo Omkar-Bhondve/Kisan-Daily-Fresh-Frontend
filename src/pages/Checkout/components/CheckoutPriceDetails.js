@@ -28,36 +28,32 @@ const CheckoutPriceDetails = ({
       </div>
 
       <div className="space-y-2 text-xs sm:text-sm text-gray-700">
-        {/* MRP */}
+        {/* Item Total (MRP) */}
         <div className="flex justify-between items-center">
-          <span className="text-gray-600">MRP</span>
-          <span
-            className={`font-semibold ${
-              effectiveDiscount > 0 ? "text-gray-400 line-through" : "text-gray-900"
-            }`}
-          >
+          <span className="text-gray-600">Item Total (MRP)</span>
+          <span className="font-semibold text-gray-900">
             ₹{Number(displayMrp).toFixed(2)}
           </span>
         </div>
 
-        {/* Selling Price */}
-        <div className="flex justify-between items-center">
-          <span className="text-gray-600">Selling Price</span>
-          <span className="font-semibold text-gray-900">
-            ₹{Number(displaySellingPrice).toFixed(2)}
-          </span>
-        </div>
-
-        {/* Discount Amount */}
+        {/* Product Discount */}
         <div className="flex justify-between items-center font-semibold text-[#046a38]">
           <span className="flex items-center gap-1.5">
             <FaTag className="h-3 w-3" />
-            Discount Amount
+            Product Discount
           </span>
           <span>
             {effectiveDiscount > 0
               ? `− ₹${Number(effectiveDiscount).toFixed(2)}`
               : "₹0.00"}
+          </span>
+        </div>
+
+        {/* Subtotal */}
+        <div className="flex justify-between items-center">
+          <span className="text-gray-600">Subtotal</span>
+          <span className="font-semibold text-gray-900">
+            ₹{Number(displaySellingPrice).toFixed(2)}
           </span>
         </div>
 
@@ -69,7 +65,7 @@ const CheckoutPriceDetails = ({
         </div>
 
         <div className="flex justify-between">
-          <span>Delivery Fee</span>
+          <span>Delivery Charge</span>
           <span
             className={`font-semibold ${
               Number(deliveryFee) === 0 ? "text-[#046a38]" : "text-gray-900"

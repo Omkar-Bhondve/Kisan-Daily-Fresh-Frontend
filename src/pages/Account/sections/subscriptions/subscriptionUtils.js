@@ -201,16 +201,44 @@ export const formatDeliverySlot = (value) => {
     .replace(/\s+/g, " ");
 };
 
-export const formatMeasure = (value, unit) => {
+export const formatMeasure = (value) => {
   if (value === null || value === undefined || value === "") return "Not set";
   const numeric = Number(value);
   const cleanNum = Number.isFinite(numeric)
     ? (Number.isInteger(numeric) ? numeric : Math.round(numeric))
     : 0;
-  const amount = cleanNum.toLocaleString("en-IN");
-  const normalizedUnit = String(unit || "").trim().toLowerCase();
-  const displayUnit = ({ litre: "L", liter: "L", litres: "L", liters: "L", ltr: "L", l: "L", millilitre: "ml", milliliter: "ml" })[normalizedUnit] || normalizedUnit;
-  return `${amount}${displayUnit ? ` ${displayUnit}` : ""}`;
+  return cleanNum.toLocaleString("en-IN");
+};
+
+export const getSubscriptionDailyQuantity = (subscription = {}) => {
+  if (String(subscription.frequency || "").toLowerCase() !== "twice_a_day") {
+    return subscription.quantity;
+  }
+
+  const morning = subscription.morning_quantity;
+  const evening = subscription.evening_quantity;
+  if (morning == null || morning === "" || evening == null || evening === "") {
+    return subscription.quantity;
+  }
+
+  const morningQuantity = Number(morning);
+  const eveningQuantity = Number(evening);
+  return Number.isFinite(morningQuantity) && Number.isFinite(eveningQuantity)
+    ? morningQuantity + eveningQuantity
+    : subscription.quantity;
+};
+
+export const calculateEstimatedPlanTotal = ({
+  cycleCost,
+  frequency,
+  durationDays,
+  estimatedDeliveryCount,
+}) => {
+  const billingCycles =
+    String(frequency || "").toLowerCase() === "twice_a_day"
+      ? Number(durationDays) || 30
+      : estimatedDeliveryCount;
+  return Number(cycleCost) * billingCycles;
 };
 
 export const getAddressId = (address) =>

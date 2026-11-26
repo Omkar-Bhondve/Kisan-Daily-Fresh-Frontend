@@ -63,31 +63,27 @@ const CartBillingSummary = ({
       <div className="p-4 space-y-2.5 text-sm text-gray-700">
         {/* MRP */}
         <div className="flex justify-between items-center">
-          <span className="text-gray-600">MRP</span>
-          <span
-            className={`font-semibold ${
-              effectiveItemDiscount > 0 ? "text-gray-400 line-through" : "text-gray-900"
-            }`}
-          >
+          <span className="text-gray-600">Item Total (MRP)</span>
+          <span className="font-semibold text-gray-900">
             {fmt(displayMrp)}
           </span>
         </div>
 
-        {/* Selling Price */}
-        <div className="flex justify-between items-center">
-          <span className="text-gray-600">Selling Price</span>
-          <span className="font-semibold text-gray-900">{fmt(displaySellingPrice)}</span>
-        </div>
-
-        {/* Discount Amount */}
+        {/* Product Discount */}
         <div className="flex justify-between items-center font-semibold text-emerald-700">
           <span className="flex items-center gap-1.5">
             <FaTag className="h-3 w-3" />
-            Discount Amount
+            Product Discount
           </span>
           <span>
             {effectiveItemDiscount > 0 ? `− ${fmt(effectiveItemDiscount)}` : fmt(0)}
           </span>
+        </div>
+
+        {/* Subtotal */}
+        <div className="flex justify-between items-center">
+          <span className="text-gray-600">Subtotal</span>
+          <span className="font-semibold text-gray-900">{fmt(displaySellingPrice)}</span>
         </div>
 
         {/* Coupon discount */}
@@ -116,7 +112,7 @@ const CartBillingSummary = ({
           <div className="flex justify-between items-center">
             <span className="flex items-center gap-1.5 text-gray-600">
               <FaTruck className="h-3 w-3 text-gray-400" />
-              Delivery Fee
+              Delivery Charge
             </span>
             <span className={`font-semibold ${deliveryFee === 0 ? "text-emerald-600" : "text-gray-900"}`}>
               {deliveryFee === 0 ? "FREE" : `+ ${fmt(deliveryFee)}`}

@@ -30,7 +30,6 @@ import { buildAssetUrl } from '../../utils/api';
 const TIMELINE_STEPS = [
   { key: 'order_placed_at',     label: 'Order Placed',      description: 'Your order has been received' },
   { key: 'order_confirmed_at',  label: 'Order Confirmed',   description: 'Your order has been confirmed' },
-  { key: 'order_packed_at',     label: 'Being Prepared',    description: 'Your order is being packed' },
   { key: 'order_assigned_at',   label: 'Agent Assigned',    description: 'A delivery partner is assigned' },
   { key: 'order_dispatched_at', label: 'Dispatched',        description: 'Your order is on its way' },
   { key: 'out_for_delivery_at', label: 'Out for Delivery',  description: 'Your order is out for delivery' },
