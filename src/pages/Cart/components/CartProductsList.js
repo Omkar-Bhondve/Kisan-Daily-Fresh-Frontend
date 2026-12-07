@@ -343,7 +343,7 @@ const CartProductsList = ({
                   </div>
 
                   {/* Per-line totals */}
-                  <div className="flex flex-wrap items-center gap-x-2 text-[10px] text-gray-400">
+                  <div className="flex flex-wrap items-center gap-x-2 text-xs text-gray-400">
                     <span>
                       Line total:{" "}
                       {origLineTotal > 0 && origLineTotal > lineTotal && (

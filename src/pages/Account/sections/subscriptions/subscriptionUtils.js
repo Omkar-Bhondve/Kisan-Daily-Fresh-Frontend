@@ -228,18 +228,8 @@ export const getSubscriptionDailyQuantity = (subscription = {}) => {
     : subscription.quantity;
 };
 
-export const calculateEstimatedPlanTotal = ({
-  cycleCost,
-  frequency,
-  durationDays,
-  estimatedDeliveryCount,
-}) => {
-  const billingCycles =
-    String(frequency || "").toLowerCase() === "twice_a_day"
-      ? Number(durationDays) || 30
-      : estimatedDeliveryCount;
-  return Number(cycleCost) * billingCycles;
-};
+export const calculateEstimatedPlanTotal = ({ cycleCost, estimatedDeliveryCount }) =>
+  Number(cycleCost) * estimatedDeliveryCount;
 
 export const getAddressId = (address) =>
   address?.address_id ?? address?.id ?? address?.customer_address_id;

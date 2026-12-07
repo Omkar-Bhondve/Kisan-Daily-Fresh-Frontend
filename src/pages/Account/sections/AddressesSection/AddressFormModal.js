@@ -188,7 +188,7 @@ const AddressFormModal = ({ initial = EMPTY_FORM, loading, onSubmit, onCancel, t
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-bold text-gray-600">Email Address (optional)</label>
+            <label className="mb-1 block text-xs font-bold text-gray-600">Email Address *</label>
             <input
               name="email"
               type="email"

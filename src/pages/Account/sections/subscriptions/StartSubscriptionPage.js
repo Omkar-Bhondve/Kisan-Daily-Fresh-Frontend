@@ -224,21 +224,13 @@ const StartSubscriptionPage = ({
     (    Number.isFinite(maxDailyQuantity) &&
     maxDailyQuantity >= (form.frequency === "twice_a_day" ? 2 : 1));
 
-  const variantUnitsPerDelivery = useMemo(() => {
-    if (!selectedVariant) return 0;
+  const pricePerDelivery = useMemo(() => {
+    const unitPrice = Number(selectedVariant?.discount_price || 0);
     if (form.frequency === "twice_a_day") {
-      return (
-        getVariantUnitsForQuantity(form.morning_quantity, form.quantity_unit, selectedVariant) +
-        getVariantUnitsForQuantity(form.evening_quantity, form.quantity_unit, selectedVariant)
-      );
+      return unitPrice * (Number(form.morning_quantity) + Number(form.evening_quantity));
     }
-    return getVariantUnitsForQuantity(form.quantity, form.quantity_unit, selectedVariant);
-  }, [selectedVariant, form.frequency, form.quantity, form.morning_quantity, form.evening_quantity, form.quantity_unit]);
-
-  const pricePerDelivery = useMemo(
-    () => Number(selectedVariant?.discount_price || 0) * variantUnitsPerDelivery,
-    [selectedVariant, variantUnitsPerDelivery],
-  );
+    return unitPrice * Number(form.quantity);
+  }, [selectedVariant, form.frequency, form.quantity, form.morning_quantity, form.evening_quantity]);
 
   const estimatedDeliveryCount = useMemo(
     () => estimateDeliveries(selectedPlan?.duration_days ?? 30, form.frequency),
@@ -1143,15 +1135,15 @@ const StartSubscriptionPage = ({
                     {form.frequency === "twice_a_day" ? (
                       <>
                         <div className="flex items-center justify-between text-gray-600">
-                          <span>Morning units × price</span>
+                          <span>Morning qty × price</span>
                           <span className="font-extrabold text-gray-900">
-                            {formatQuantityLimit(getVariantUnitsForQuantity(form.morning_quantity, form.quantity_unit, selectedVariant))} × {price(selectedVariant?.discount_price || 0)}
+                            {form.morning_quantity} × {price(selectedVariant?.discount_price || 0)}
                           </span>
                         </div>
                         <div className="flex items-center justify-between text-gray-600">
-                          <span>Evening units × price</span>
+                          <span>Evening qty × price</span>
                           <span className="font-extrabold text-gray-900">
-                            {formatQuantityLimit(getVariantUnitsForQuantity(form.evening_quantity, form.quantity_unit, selectedVariant))} × {price(selectedVariant?.discount_price || 0)}
+                            {form.evening_quantity} × {price(selectedVariant?.discount_price || 0)}
                           </span>
                         </div>
                       </>

@@ -256,7 +256,7 @@ const ProductsPage = () => {
             </div>
 
             {/* Skeleton — only while fetching, hidden once load completes */}
-            {isLoading && !products_loaded && sortedProducts.length === 0 ? (
+            {isLoading && (isSearchMode || !products_loaded) && sortedProducts.length === 0 ? (
               <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-3">
                 {Array.from({ length: SKELETON_COUNT }).map((_, i) => (
                   <SkeletonCard key={i} />
@@ -296,15 +296,15 @@ const ProductsPage = () => {
                     <ProductCard key={product.id ?? product.product_id} product={product} />
                   ))}
 
-                  {/* Inline skeleton rows while fetching next page */}
-                  {products_loading &&
+                  {/* Inline skeleton rows while fetching next page (category mode only) */}
+                  {!isSearchMode && products_loading &&
                     Array.from({ length: SKELETON_COUNT }).map((_, i) => (
                       <SkeletonCard key={`sk-${i}`} />
                     ))}
                 </div>
 
                 {/* Invisible sentinel — sits below the grid, triggers next page fetch */}
-                {products_has_more && !products_loading && (
+                {!isSearchMode && products_has_more && !products_loading && (
                   <div ref={sentinelRef} className="h-1 w-full" aria-hidden="true" />
                 )}
               </>

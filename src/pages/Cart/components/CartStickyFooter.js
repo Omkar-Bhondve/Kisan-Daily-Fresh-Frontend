@@ -53,9 +53,7 @@ const CartStickyFooter = ({
             )}
           </div>
 
-          {/* Checkout Button */}
           {cartLoading && cartCount === 0 ? (
-            /* Skeleton placeholder while cart is loading for the first time */
             <Skeleton width={170} height={46} borderRadius={12} />
           ) : (
             <button

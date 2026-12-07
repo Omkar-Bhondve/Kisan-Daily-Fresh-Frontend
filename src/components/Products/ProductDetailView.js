@@ -436,80 +436,70 @@ const ProductDetailView = ({
                 <div className="mt-1 text-3xl font-extrabold text-[#00a859] sm:text-4xl">
                   ₹{currentPrice ? currentPrice.toFixed(2) : "321.00"}
                 </div>
-                <div className="mt-3 flex items-center gap-2">
-                  {pincodeStatus === "not_serviceable" || pincodeStatus === "error" ? (
-                    <>
-                      <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 border-amber-500 text-amber-500">
-                        <svg className="h-3.5 w-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01" />
-                        </svg>
-                      </div>
-                      <div className="leading-tight text-left">
-                        <div className="text-xs font-bold text-amber-600 sm:text-sm">{pincodeMessage || "Delivery is not available in your area."}</div>
-                      </div>
-                    </>
-                  ) : isOutOfStock ? (
-                    <>
-                      <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 border-amber-500 text-amber-500">
-                        <svg className="h-3.5 w-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01" />
-                        </svg>
-                      </div>
-                      <div className="leading-tight text-left">
-                        <div className="text-xs font-bold text-amber-600 sm:text-sm">Out of Stock</div>
-                        <div className="text-xs font-medium text-gray-500 sm:text-sm">Currently unavailable at your location</div>
-                      </div>
-                    </>
-                  ) : isLowStock && resolvedAvailableStock !== null ? (
-                    <>
-                      <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 border-red-500 text-red-500">
-                        <svg className="h-3.5 w-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01" />
-                        </svg>
-                      </div>
-                      <div className="leading-tight text-left">
-                        <div className="text-xs font-bold text-red-600 sm:text-sm">Only {resolvedAvailableStock} left!</div>
-                        <div className="text-xs font-medium text-gray-500 sm:text-sm">Order soon before it sells out</div>
-                      </div>
-                    </>
-                  ) : isLimitedStock ? (
-                    <>
-                      <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 border-[#ea580c] text-[#ea580c]">
-                        <svg className="h-3.5 w-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                        </svg>
-                      </div>
-                      <div className="leading-tight text-left">
-                        <div className="text-xs font-bold text-[#00a859] sm:text-sm">Hurry!</div>
-                        <div className="text-xs font-bold text-[#ea580c] sm:text-sm">Limited Stock Available</div>
-                      </div>
-                    </>
-                  ) : isInStock ? (
-                    <>
-                      <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 border-[#00a859] text-[#00a859]">
-                        <svg className="h-3.5 w-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                        </svg>
-                      </div>
-                      <div className="leading-tight text-left">
-                        <div className="text-xs font-bold text-[#00a859] sm:text-sm">In Stock</div>
-                        <div className="text-xs font-medium text-gray-500 sm:text-sm">Available for fast delivery</div>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 border-[#ea580c] text-[#ea580c]">
-                        <svg className="h-3.5 w-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                        </svg>
-                      </div>
-                      <div className="leading-tight text-left">
-                        <div className="text-xs font-bold text-[#00a859] sm:text-sm">Hurry!</div>
-                        <div className="text-xs font-bold text-[#ea580c] sm:text-sm">Limited Stock Available</div>
-                      </div>
-                    </>
-                  )}
-                </div>
+                {!isOutOfStock && (
+                  <div className="mt-3 flex items-center gap-2">
+                    {pincodeStatus === "not_serviceable" || pincodeStatus === "error" ? (
+                      <>
+                        <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 border-amber-500 text-amber-500">
+                          <svg className="h-3.5 w-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01" />
+                          </svg>
+                        </div>
+                        <div className="leading-tight text-left">
+                          <div className="text-xs font-bold text-amber-600 sm:text-sm">{pincodeMessage || "Delivery is not available in your area."}</div>
+                        </div>
+                      </>
+                    ) : isLowStock && resolvedAvailableStock !== null ? (
+                      <>
+                        <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 border-red-500 text-red-500">
+                          <svg className="h-3.5 w-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01" />
+                          </svg>
+                        </div>
+                        <div className="leading-tight text-left">
+                          <div className="text-xs font-bold text-red-600 sm:text-sm">Only {resolvedAvailableStock} left!</div>
+                          <div className="text-xs font-medium text-gray-500 sm:text-sm">Order soon before it sells out</div>
+                        </div>
+                      </>
+                    ) : isLimitedStock ? (
+                      <>
+                        <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 border-[#ea580c] text-[#ea580c]">
+                          <svg className="h-3.5 w-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                          </svg>
+                        </div>
+                        <div className="leading-tight text-left">
+                          <div className="text-xs font-bold text-[#00a859] sm:text-sm">Hurry!</div>
+                          <div className="text-xs font-bold text-[#ea580c] sm:text-sm">Limited Stock Available</div>
+                        </div>
+                      </>
+                    ) : isInStock ? (
+                      <>
+                        <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 border-[#00a859] text-[#00a859]">
+                          <svg className="h-3.5 w-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                          </svg>
+                        </div>
+                        <div className="leading-tight text-left">
+                          <div className="text-xs font-bold text-[#00a859] sm:text-sm">In Stock</div>
+                          <div className="text-xs font-medium text-gray-500 sm:text-sm">Available for fast delivery</div>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 border-[#ea580c] text-[#ea580c]">
+                          <svg className="h-3.5 w-3.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                          </svg>
+                        </div>
+                        <div className="leading-tight text-left">
+                          <div className="text-xs font-bold text-[#00a859] sm:text-sm">Hurry!</div>
+                          <div className="text-xs font-bold text-[#ea580c] sm:text-sm">Limited Stock Available</div>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -616,14 +606,7 @@ const ProductDetailView = ({
           {/* Action Row: [Notify Me (if OOS)] OR [Add to Cart / Quantity Counter, Buy Now], [Subscribe] */}
           <div className="mt-6 flex flex-wrap items-center gap-3 sm:gap-4">
             {isOutOfStock ? (
-              /* Out of stock: Show Out of Stock label and prominent Notify Me button */
               <>
-                <div className="flex items-center gap-2 rounded-2xl bg-gray-100 px-6 py-2.5 text-base font-bold text-gray-500 sm:py-3.5 sm:text-lg">
-                  <svg className="h-5 w-5 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-                  </svg>
-                  <span>Out of Stock</span>
-                </div>
                 {selectedVariant && (
                   <NotifyMeButton
                     productId={productId}

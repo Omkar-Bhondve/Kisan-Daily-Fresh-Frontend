@@ -88,12 +88,17 @@ const CartPage = () => {
   const [stockCheckLoading, setStockCheckLoading] = useState(false);
   const [stockCheckError, setStockCheckError] = useState(false);
 
-  const defaultAddress =
-    isAuthenticated && user_addresses && user_addresses.length > 0
-      ? user_addresses.find((a) => String(a.address_id ?? a.id) === String(selectedAddressId)) ||
-        user_addresses.find((a) => a.is_default) ||
-        user_addresses[0]
+  const selectedAddress =
+    isAuthenticated && selectedAddressId != null
+      ? user_addresses.find(
+          (address) => String(address.address_id ?? address.id) === String(selectedAddressId)
+        )
       : null;
+  const defaultAddress =
+    selectedAddress ||
+    (isAuthenticated && user_addresses.length > 0
+      ? user_addresses.find((address) => address.is_default) || user_addresses[0]
+      : null);
 
   const locationPincode =
     enteredPincode ||
@@ -380,6 +385,10 @@ const CartPage = () => {
   const handleCheckout = async () => {
     if (!isAuthenticated) {
       openAuthModal();
+      return;
+    }
+    if (!selectedAddress) {
+      toast.error("Please select a delivery address.");
       return;
     }
     if (cart.length === 0) {

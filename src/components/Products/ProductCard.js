@@ -464,14 +464,6 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
 
         {/* Product image */}
         <div className="relative aspect-square w-full overflow-hidden p-3 sm:p-4 flex items-center justify-center">
-          {/* Out-of-stock overlay on image */}
-          {isOutOfStock && (
-            <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/60 backdrop-blur-[1px]">
-              <span className="rounded-full bg-gray-800/80 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white shadow">
-                Out of Stock
-              </span>
-            </div>
-          )}
           {product.image && !imgErr ? (
             <img
               src={product.image}
@@ -619,20 +611,10 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
             </div>
           )}
 
-          {/* Result: show pincode-based result OR global OOS message */}
-          {((isPincodeComplete && !isCheckingPin) || isProductGloballyOOS) && (
+          {/* Show pincode availability details for in-stock products */}
+          {!isOutOfStock && isPincodeComplete && !isCheckingPin && (
             <div className="mt-1">
-              {/* Global OOS from API — show even without pincode */}
-              {isProductGloballyOOS && !isPincodeComplete ? (
-                <span className="flex items-center gap-1 text-[10px] font-bold">
-                  <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 border-amber-500 text-amber-500">
-                    <svg className="h-2.5 w-2.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01" />
-                    </svg>
-                  </span>
-                  <span className="text-amber-600">Currently Out of Stock</span>
-                </span>
-              ) : isServiceable && !isOutOfStock ? (
+              {isServiceable ? (
                 <span className="flex items-center gap-1 text-[10px] font-bold">
                   <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 border-[#00a859] text-[#00a859]">
                     <svg className="h-2.5 w-2.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -658,15 +640,6 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
                     </>
                   )}
                 </span>
-              ) : isOutOfStock ? (
-                <span className="flex items-center gap-1 text-[10px] font-bold">
-                  <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 border-amber-500 text-amber-500">
-                    <svg className="h-2.5 w-2.5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01" />
-                    </svg>
-                  </span>
-                  <span className="text-amber-600">Out of Stock at Your Location</span>
-                </span>
               ) : isNotServiceable ? (
                 <span className="flex items-center gap-1 text-[10px] font-bold">
                   <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 border-red-500 text-red-500">
@@ -682,24 +655,13 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
         {/* ── Action buttons ── */}
         <div className="mt-auto grid grid-cols-2 gap-1.5">
           {isOutOfStock ? (
-            /* ── Out-of-stock: show Notify Me spanning full width ── */
-            <>
-              {/* "Out of Stock" label row */}
-              <div className="col-span-2 flex items-center justify-center gap-1.5 rounded-full bg-gray-100 py-1 text-[11px] font-bold text-gray-500">
-                <svg className="h-3 w-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-                </svg>
-                Out of Stock
-              </div>
-              {/* Notify Me button */}
-              <CompactNotifyMe
-                productId={productId}
-                variantId={notifyVariantId}
-                pincode={pincode || ""}
-                isAuthenticated={isAuthenticated}
-                openAuthModal={openAuthModal}
-              />
-            </>
+            <CompactNotifyMe
+              productId={productId}
+              variantId={notifyVariantId}
+              pincode={pincode || ""}
+              isAuthenticated={isAuthenticated}
+              openAuthModal={openAuthModal}
+            />
           ) : cartItem ? (
             /* ── In Cart: qty stepper + Buy Now ── */
             <>

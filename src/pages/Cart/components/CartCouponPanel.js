@@ -56,7 +56,7 @@ const CartCouponPanel = ({ subtotal, deliveryType, addressId, isAuthenticated, o
       return;
     }
     const appliedOk = await applyCartCoupon(value, deliveryType, addressId);
-    if (appliedOk) setCode('');
+    if (appliedOk) { setCode(''); setShowCoupons(false); }
   };
 
   const remove = () => removeCartCoupon(deliveryType, addressId);
