@@ -1,6 +1,11 @@
 import React, { useState, useEffect, useRef } from "react";
 
-const ImageGallery = ({ images = [], productName = "Product", discount = 0 }) => {
+const ImageGallery = ({
+  images = [],
+  productName = "Product",
+  discount = 0,
+  isOutOfStock = false,
+}) => {
   const [selectedImage, setSelectedImage] = useState(0);
   const [imgError, setImgError] = useState({});
   const autoScrollRef = useRef(null);
@@ -55,6 +60,13 @@ const ImageGallery = ({ images = [], productName = "Product", discount = 0 }) =>
         {discount > 0 && (
           <div className="absolute left-4 top-4 z-10 rounded-full bg-[#ea580c] px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-white shadow-md">
             {discount}% OFF
+          </div>
+        )}
+        {isOutOfStock && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/35">
+            <span className="rounded-full bg-gray-900 px-5 py-2.5 text-sm font-extrabold uppercase tracking-wide text-white shadow-lg sm:text-base">
+              Out of Stock
+            </span>
           </div>
         )}
         <div

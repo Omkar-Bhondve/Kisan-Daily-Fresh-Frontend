@@ -61,6 +61,7 @@ const CheckoutPage = () => {
     isInWishlist,
     removeFromWishlist,
     wallet,
+    wallet_loading,
     fetchWallet,
   } = useStore();
 
@@ -96,6 +97,10 @@ const CheckoutPage = () => {
   const isSubmitting = useRef(false); // guard against double-submit
 
   const walletBalance = parseFloat(wallet?.balance ?? 0);
+  const canPayWithWallet =
+    wallet != null &&
+    !wallet_loading &&
+    walletBalance >= activeTotalAmount;
   const walletSelectedAsPayment = paymentMethod === "WALLET";
   const walletDiscount = walletSelectedAsPayment
     ? Math.min(walletBalance, activeTotalAmount)
@@ -462,7 +467,7 @@ const CheckoutPage = () => {
       return;
     }
 
-    if (paymentMethod === "WALLET" && walletBalance < activeTotalAmount) {
+    if (paymentMethod === "WALLET" && !canPayWithWallet) {
       const message = "Your wallet balance is not enough to pay for this order.";
       setOrderError(message);
       toast.error(message, { id: "checkout-wallet-insufficient" });
@@ -538,6 +543,23 @@ const CheckoutPage = () => {
     } finally {
       isSubmitting.current = false;
     }
+  };
+
+  const handleSelectPaymentMethod = (method) => {
+    if (method === "WALLET" && !canPayWithWallet) {
+      let message = "Your wallet balance is not enough to pay for this order.";
+      if (wallet_loading) {
+        message = "Please wait while we check your wallet balance.";
+      } else if (wallet == null) {
+        message = "Unable to verify your wallet balance. Please try again.";
+      }
+      setOrderError(message);
+      toast.error(message, { id: "checkout-wallet-insufficient" });
+      return;
+    }
+
+    setOrderError(null);
+    setPaymentMethod(method);
   };
 
   return (
@@ -671,7 +693,7 @@ const CheckoutPage = () => {
 
           <CheckoutPaymentMethods
             paymentMethod={paymentMethod}
-            onSelectPaymentMethod={setPaymentMethod}
+            onSelectPaymentMethod={handleSelectPaymentMethod}
             walletBalance={walletBalance}
           />
         </div>

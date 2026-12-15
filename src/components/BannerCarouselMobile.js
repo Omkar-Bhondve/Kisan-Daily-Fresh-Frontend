@@ -44,9 +44,7 @@ const MobileBannerCard = ({ banner, index, imgErr, setImgErr, onClick }) => {
           onClick(banner);
         }
       }}
-      className={`relative w-full overflow-hidden rounded-2xl shadow-md ${
-        hasImage ? "" : "h-[180px]"
-      } ${
+      className={`relative h-[180px] w-full overflow-hidden rounded-2xl shadow-md ${
         isClickable ? "cursor-pointer" : "cursor-default"
       }`}
     >
@@ -55,7 +53,7 @@ const MobileBannerCard = ({ banner, index, imgErr, setImgErr, onClick }) => {
           <img
             src={banner.image}
             alt={banner.title || `Banner ${index + 1}`}
-            className="block h-auto w-full object-contain"
+            className="block h-full w-full object-cover"
             onError={() =>
               setImgErr((prev) => ({
                 ...prev,

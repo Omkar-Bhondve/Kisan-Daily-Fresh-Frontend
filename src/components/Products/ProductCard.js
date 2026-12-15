@@ -3,87 +3,11 @@ import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import useStore from "../../store/useStore";
 import WishlistButton from "./WishlistButton";
+import NotifyMeButton from "./ProductDetailView/NotifyMeButton";
 import usePincodeCheck from "../../utils/usePincodeCheck";
 import { getProductPath } from "../../utils/productSlug";
 import { FaShoppingCart, FaTimes } from "react-icons/fa";
 import { getActivePincode } from "../../utils/location";
-
-/* ─── Compact Notify Me (inline inside ProductCard) ─────────────────────────
- * A self-contained bell button that talks to the notifyMeSlice directly.
- * Kept intentionally compact to fit inside the 2-col action row.
- */
-const CompactNotifyMe = ({ productId, variantId, pincode, isAuthenticated, openAuthModal }) => {
-  const { notifyMeStatus, fetchNotifyMeStatus, registerNotifyMe, removeNotifyMe } = useStore();
-  const key = `${productId}_${variantId}`;
-  const status = notifyMeStatus[key] ?? 'idle';
-  const hasFetched = useRef(false);
-
-  useEffect(() => {
-    if (!isAuthenticated || !productId || !variantId || hasFetched.current) return;
-    hasFetched.current = true;
-    fetchNotifyMeStatus({ product_id: productId, product_variant_id: variantId, pincode });
-  }, [isAuthenticated, productId, variantId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Re-fetch on variant change
-  useEffect(() => {
-    if (!isAuthenticated || !productId || !variantId) return;
-    hasFetched.current = false;
-    fetchNotifyMeStatus({ product_id: productId, product_variant_id: variantId, pincode });
-    hasFetched.current = true;
-  }, [productId, variantId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const isLoading = status === 'loading';
-  const isRegistered = status === 'registered';
-
-  const handleClick = async (e) => {
-    e.stopPropagation();
-    if (!isAuthenticated) {
-      toast('Login to get notified when back in stock', { icon: '🔔', id: 'auth-notify-card' });
-      if (openAuthModal) openAuthModal();
-      return;
-    }
-    if (isRegistered) {
-      const res = await removeNotifyMe({ product_id: productId, product_variant_id: variantId });
-      if (res.success) toast.success('Stock alert removed.', { id: 'notify-remove' });
-      else toast.error(res.message || 'Failed to remove alert.', { id: 'notify-remove-err' });
-    } else {
-      const res = await registerNotifyMe({ product_id: productId, product_variant_id: variantId, pincode });
-      if (res.success) toast.success("🔔 We'll notify you when it's back!", { id: 'notify-success', duration: 4000 });
-      else toast.error(res.message || 'Could not register. Try again.', { id: 'notify-err' });
-    }
-  };
-
-  return (
-    <button
-      id={`notify-me-card-${productId}-${variantId}`}
-      type="button"
-      onClick={handleClick}
-      disabled={isLoading}
-      aria-label={isRegistered ? 'Remove stock alert' : 'Notify me when back in stock'}
-      className={`col-span-2 flex w-full items-center justify-center gap-2 rounded-full py-2 text-xs font-bold shadow-sm transition-all duration-200 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 ${
-        isRegistered
-          ? 'border-2 border-amber-400 bg-amber-50 text-amber-700 hover:bg-amber-100'
-          : 'border-2 border-violet-500 bg-white text-violet-700 hover:bg-violet-50'
-      }`}
-    >
-      {isLoading ? (
-        <svg className="h-3.5 w-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
-          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4l3-3-3-3v4a8 8 0 100 16v-4l-3 3 3 3v-4a8 8 0 01-8-8z" />
-        </svg>
-      ) : isRegistered ? (
-        <svg className="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M9.172 9.172A4 4 0 0115 12v3m-6.586-6.586A4 4 0 008 12v3l-2 2h10M3 3l18 18M10 17a2 2 0 104 0" />
-        </svg>
-      ) : (
-        <svg className="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 10-12 0v3.159c0 .538-.214 1.055-.595 1.437L4 17h5m6 0a3 3 0 11-6 0" />
-        </svg>
-      )}
-      <span>{isLoading ? 'Checking…' : isRegistered ? 'Remove Alert' : '🔔 Notify Me'}</span>
-    </button>
-  );
-};
 
 const getVariantKey = (variant) =>
   String(
@@ -131,7 +55,6 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
   const decrementItem = useStore((s) => s.decrementItem);
   const isAuthenticated = useStore((s) => s.isAuthenticated);
   const openAuthModal = useStore((s) => s.openAuthModal);
-
   const navigate = useNavigate();
   const [imgErr, setImgErr] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -365,13 +288,13 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
   const isLimitedStock = !isOutOfStock && resolvedStockStatus === 'LIMITED_STOCK'; // 6-10 units
   const isInStock      = !isOutOfStock && resolvedStockStatus === 'IN_STOCK';      // >10 units
 
-  // For Notify Me: we need variant ID (fallback to first variant)
   const notifyVariantId =
     selectedVariant?.product_variant_id ??
     selectedVariant?.variant_id ??
     selectedVariant?.id ??
     variants[0]?.product_variant_id ??
     variants[0]?.variant_id ??
+    variants[0]?.id ??
     null;
 
   const pinInputBorder = isPincodeComplete
@@ -478,6 +401,13 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
               <span className="text-[11px] font-medium text-gray-300">No Image</span>
+            </div>
+          )}
+          {isOutOfStock && (
+            <div className="absolute inset-0 flex items-center justify-center bg-white/35">
+              <span className="rounded-full bg-gray-900 px-4 py-2 text-xs font-extrabold uppercase tracking-wide text-white shadow-lg sm:text-sm">
+                Out of Stock
+              </span>
             </div>
           )}
         </div>
@@ -655,12 +585,13 @@ const ProductCard = ({ product, compact = false, showLocalizedNames = true }) =>
         {/* ── Action buttons ── */}
         <div className="mt-auto grid grid-cols-2 gap-1.5">
           {isOutOfStock ? (
-            <CompactNotifyMe
+            <NotifyMeButton
               productId={productId}
               variantId={notifyVariantId}
               pincode={pincode || ""}
               isAuthenticated={isAuthenticated}
               openAuthModal={openAuthModal}
+              className="col-span-2 min-w-0 rounded-full px-3 py-2 text-xs sm:min-w-0 sm:py-2 sm:text-xs"
             />
           ) : cartItem ? (
             /* ── In Cart: qty stepper + Buy Now ── */

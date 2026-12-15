@@ -54,7 +54,9 @@ const NotifyMeButton = ({
   const isLoading = status === 'loading';
   const isRegistered = status === 'registered';
 
-  const handleClick = async () => {
+  const handleClick = async (event) => {
+    event.stopPropagation();
+
     if (!isAuthenticated) {
       toast('Please login to get stock alerts', { icon: '🔒', id: 'auth-notify-me' });
       if (openAuthModal) openAuthModal();

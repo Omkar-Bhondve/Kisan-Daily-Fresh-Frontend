@@ -362,6 +362,7 @@ const ProductDetailView = ({
           images={images}
           productName={product.name}
           discount={discount}
+          isOutOfStock={isOutOfStock}
         />
 
         {/* Right Side: Product Details */}
@@ -607,6 +608,13 @@ const ProductDetailView = ({
           <div className="mt-6 flex flex-wrap items-center gap-3 sm:gap-4">
             {isOutOfStock ? (
               <>
+                <button
+                  type="button"
+                  disabled
+                  className="flex min-w-[130px] cursor-not-allowed items-center justify-center rounded-2xl bg-gray-200 px-8 py-2.5 text-base font-bold text-gray-600 shadow-sm sm:min-w-[150px] sm:py-3.5 sm:text-lg"
+                >
+                  Out of Stock
+                </button>
                 {selectedVariant && (
                   <NotifyMeButton
                     productId={productId}
